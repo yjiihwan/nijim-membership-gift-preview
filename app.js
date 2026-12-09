@@ -2,7 +2,7 @@
   const E = window.GiftEngine, S = window.GiftSeed, TODAY = S.TODAY;
   const qs = new URLSearchParams(location.search);
   const GIFT_ON = qs.get("gift") !== "0"; // ?gift=0 = 수정 전 화면(증정 기능 없음) 대조용
-  const KEY = GIFT_ON ? "mg_state_v1" : "mg_state_before_v1";
+  const KEY = GIFT_ON ? "mg_state_v2" : "mg_state_before_v2"; // v2.0: 상태 모양이 바뀌어 v1.3 시안(/v1.3/)과 따로 저장
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const won = (n) => Number(n).toLocaleString("ko-KR");
@@ -27,60 +27,136 @@
 
   function toast(t) { document.querySelectorAll(".saved").forEach((x) => x.remove()); const d = document.createElement("div"); d.className = "saved"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 1600); }
 
+  // ───────── 공통 입력 부품 (브라우저 기본 모양 대신 화면과 같은 모양) ─────────
+  let csOpen = null; // 열린 선택 상자 id
+  const CHEV = `<i class="chev" aria-hidden="true"></i>`;
+  // 선택 상자: items=[{v,label,disabled,note}] · attrs = 고르면 실행할 data-act 등
+  function cs(id, items, value, attrs, { placeholder = "선택하세요", cls = "", disabled = false } = {}) {
+    const cur = items.find((x) => x.v === value);
+    const isOpen = csOpen === id && !disabled;
+    return `<div class="cs ${cls} ${isOpen ? "open" : ""} ${disabled ? "dis" : ""}" data-cs="${esc(id)}">
+      <button type="button" class="cs-b" data-csb="${esc(id)}" ${disabled ? "disabled" : ""} aria-haspopup="listbox" aria-expanded="${isOpen}"><span class="cs-v ${cur ? "" : "ph"}">${esc(cur ? cur.label : placeholder)}</span>${CHEV}</button>
+      ${isOpen ? `<ul class="cs-l" role="listbox">${items.map((x) => `<li role="option" aria-selected="${x.v === value}" class="${x.v === value ? "on" : ""} ${x.disabled ? "dis" : ""}" ${x.disabled ? "" : `${attrs} data-v="${esc(x.v)}"`}>${esc(x.label)}${x.note ? `<span class="cs-n">${esc(x.note)}</span>` : ""}</li>`).join("")}</ul>` : ""}
+    </div>`;
+  }
+  const rdb = (on, t, attrs, dis) => `<button type="button" class="rd rdb ${on ? "on" : ""}" ${attrs} ${dis ? "disabled" : ""} role="radio" aria-checked="${on}"><i></i>${t}</button>`;
+
   // ───────── 관리자 판매설정 ─────────
   const USE_KO = { unlimited: "무제한", period: "기간내", daily: "하루", weekly: "주", monthly: "월" };
   const PAY_KO = { sub: "구독결제", contract: "약정구독결제", normal: "일반결제" };
   const rd = (on, t) => `<span class="rd ${on ? "on" : ""}"><i></i>${t}</span>`;
+  const extraName = (x) => `${E.extraLabel(x)}${x.name && x.name.trim() ? ` (${x.kind})` : ""}`;
+  const ext = (id) => (D().extras || []).find((x) => x.id === id);
 
+  // 접힌 요약: 멤버십 « / »로, 기타서비스는 « + » 뒤에. 3개 이상이면 멤버십 첫 개 + 기타서비스 첫 개 + «외 n개»
   function giftSummary(p, o) {
-    const res = E.resolveGifts(D().products, p, o);
-    if (!res.length) return "";
-    return res.map((r) => (r.error ? "⚠️ 설정 확인 필요" : `${r.label}${r.gift.periodMode === "same" ? "(구매 기간과 동일)" : ""} · ${r.choice.label}`)).join(" / ");
+    if (!GIFT_ON) return "";
+    const ms = E.resolveGifts(D().products, p, o).map((r) => (r.error ? "⚠️ 설정 확인 필요" : `${r.label}${r.gift.periodMode === "same" ? "(구매 기간과 동일)" : ""} · ${r.choice.label}`));
+    const xs = E.resolveExtraGifts(D().extras, p, o).map((r) => (r.error ? `⚠️ ${r.error === "증정 대상 기타서비스가 삭제됐습니다" ? "삭제된 기타서비스" : "설정 확인 필요"}` : `${r.label}${r.gift.periodMode === "same" ? "(구매 기간과 동일)" : ""}`));
+    const total = ms.length + xs.length;
+    if (total <= 2) return [ms.join(" / "), xs.join(" / ")].filter(Boolean).join(" + ");
+    const shown = [ms[0], xs[0]].filter(Boolean);
+    // 줄여서 안 보이는 줄에 문제가 있으면 요약 끝에 따로 알린다(접힌 채로도 보이게)
+    const hiddenBad = ms.slice(1).concat(xs.slice(1)).filter((t) => t.startsWith("⚠️")).length;
+    return `${shown.join(" + ")} 외 ${total - shown.length}개${hiddenBad ? ` · ⚠️ 확인 필요 ${hiddenBad}개` : ""}`;
+  }
+
+  function periodRow(key, i, g, o, kind) {
+    const pre = kind === "x" ? "x" : "g";
+    const custom = g.periodMode === "custom";
+    return `<div class="row"><span class="k">증정 기간</span><span class="v pm" role="radiogroup">
+        ${rdb(!custom, `구매 상품 기간과 동일(${o.period}${o.unit})`, `data-act="${pre}pm" data-k="${key}" data-i="${i}" data-v="same"`)}
+        ${rdb(custom, "직접 입력", `data-act="${pre}pm" data-k="${key}" data-i="${i}" data-v="custom"`)}
+        ${custom ? `<span class="cust"><input type="text" inputmode="numeric" class="num" value="${esc(g.periodValue || 1)}" data-act="${pre}pv" data-k="${key}" data-i="${i}" aria-label="증정 기간 숫자">
+        ${cs(`${pre}pu:${key}:${i}`, ["일", "개월", "년"].map((u) => ({ v: u, label: u })), g.periodUnit === "일" || g.periodUnit === "년" ? g.periodUnit : "개월", `data-act="${pre}pu" data-k="${key}" data-i="${i}"`, { cls: "unit" })}</span>` : ""}
+      </span></div>`;
   }
 
   function giftPanel(p, o) {
     if (!GIFT_ON) return "";
     const key = `${p.id}:${o.id}`;
     if (!E.canGift(p)) {
-      return `<div class="gf dis"><div class="gf-h"><button class="sw" disabled></button><span class="t">🎁 구매 시 멤버십 증정</span>
+      return `<div class="gf dis"><div class="gf-h"><button class="sw" disabled aria-label="구매 시 증정(추후 지원)"></button><span class="t">🎁 구매 시 증정</span>
         <span class="sum muted">${PAY_KO[p.payType]}는 자동 증정 추후 지원 — 지금은 회원상세 «수동 증정»을 써 주세요</span></div></div>`;
     }
-    const on = o.gifts.length > 0;
+    o.extraGifts = o.extraGifts || [];
+    const total = o.gifts.length + o.extraGifts.length;
+    const on = total > 0;
     const isOpen = open[key] ?? false;
     const others = D().products.filter((x) => x.id !== p.id);
-    const items = o.gifts.map((g, i) => {
+    const canDel = total > 1;
+    const mItems = o.gifts.map((g, i) => {
       const t = prod(g.targetProductId);
       const ch = t ? E.resolveChoice(t, g.usageKey) : null;
-      const samePer = `${o.period}${o.unit}`;
       const val = t && ch ? `${t.id}|${ch.key}` : "";
       // 증정할 멤버십 목록 = (멤버십 · 그 멤버십 가격 줄에 걸린 이용횟수). 이용횟수는 여기서 새로 정할 수 없다.
-      const opts = others.flatMap((x) => E.usageChoices(x).map((c) => {
-        const nm = `${E.productLabel(x)}${E.productLabel(x) === x.category ? "" : ` (${x.category})`}${x.visible ? "" : " · 감춤"}`;
-        return `<option value="${x.id}|${c.key}" ${`${x.id}|${c.key}` === val ? "selected" : ""}>${esc(nm)} — 이용횟수 ${esc(c.label)}</option>`;
-      })).join("");
-      return `<div class="gi" data-gi="${i}">
-        ${o.gifts.length > 1 ? `<button class="del" data-act="gdel" data-k="${key}" data-i="${i}">삭제 ✕</button>` : ""}
-        <div class="row"><span class="k">증정할 멤버십</span>
-          <select class="tgt" data-act="gtgt" data-k="${key}" data-i="${i}">
-            <option value="">선택하세요</option>${opts}
-          </select>${t ? "" : `<span class="err">증정할 멤버십을 고르세요</span>`}${t && !ch ? `<span class="err">이용횟수가 바뀌었어요 — 다시 고르세요</span>` : ""}</div>
-        <div class="row"><span class="k">이용횟수</span>
-          ${ch ? `<span class="lim-ro">${esc(ch.label)}</span><span class="note">${esc(E.productLabel(t))} 판매설정 그대로 · 여기서 바꿀 수 없어요</span>` : `<span class="note">증정할 멤버십을 고르면 그 멤버십의 이용횟수가 그대로 들어가요</span>`}</div>
-        <div class="row"><span class="k">증정 기간</span>
-          <label><input type="radio" name="pm_${key}_${i}" data-act="gpm" data-k="${key}" data-i="${i}" value="same" ${g.periodMode === "same" ? "checked" : ""}> 구매 상품 기간과 동일 (${samePer})</label>
-          <label><input type="radio" name="pm_${key}_${i}" data-act="gpm" data-k="${key}" data-i="${i}" value="custom" ${g.periodMode === "custom" ? "checked" : ""}> 직접 입력</label>
-          <input type="number" min="1" value="${esc(g.periodValue || 1)}" data-act="gpv" data-k="${key}" data-i="${i}" ${g.periodMode === "custom" ? "" : "disabled"}>
-          <select data-act="gpu" data-k="${key}" data-i="${i}" ${g.periodMode === "custom" ? "" : "disabled"}>
-            <option ${g.periodUnit === "일" ? "selected" : ""}>일</option><option ${g.periodUnit !== "일" ? "selected" : ""}>개월</option></select></div>
+      const items = others.flatMap((x) => E.usageChoices(x).map((c) => ({ v: `${x.id}|${c.key}`,
+        label: `${E.productLabel(x)}${E.productLabel(x) === x.category ? "" : ` (${x.category})`}${x.visible ? "" : " · 감춤"} — 이용횟수 ${c.label}` })));
+      return `<div class="gi" data-gi="m${i}">
+        ${canDel ? `<button class="del" data-act="gdel" data-k="${key}" data-i="${i}">삭제 ✕</button>` : ""}
+        <div class="row"><span class="k">증정할 멤버십</span><span class="v">${cs(`gtgt:${key}:${i}`, items, val, `data-act="gtgt" data-k="${key}" data-i="${i}"`, { cls: "tgt" })}
+          ${t ? "" : `<span class="err">증정할 멤버십을 고르세요</span>`}${t && !ch ? `<span class="err">이용횟수가 바뀌었어요 — 다시 고르세요</span>` : ""}</span></div>
+        <div class="row"><span class="k">이용횟수</span><span class="v">
+          ${ch ? `<span class="lim-ro">${esc(ch.label)}</span><span class="note">${esc(E.productLabel(t))} 판매설정 그대로 · 여기서 바꿀 수 없어요</span>` : `<span class="note">증정할 멤버십을 고르면 그 멤버십의 이용횟수가 그대로 들어가요</span>`}</span></div>
+        ${periodRow(key, i, g, o, "m")}
       </div>`;
     }).join("");
-    return `<div class="gf ${on ? "" : "off"}" data-gf="${key}">
-      <div class="gf-h"><button class="sw ${on ? "on" : ""}" data-act="gsw" data-k="${key}" aria-label="구매 시 멤버십 증정"></button>
-        <span class="t">🎁 구매 시 멤버십 증정</span>
+    const allX = D().extras || [];
+    const xItems = o.extraGifts.map((g, i) => {
+      const t = ext(g.targetExtraId);
+      const gone = g.targetExtraId && (!t || t.deleted);
+      const taken = o.extraGifts.filter((y, j) => j !== i).map((y) => y.targetExtraId);
+      const items = allX.filter((x) => !x.deleted).map((x) => ({ v: x.id, label: `${extraName(x)}${x.visible ? "" : " · 감춤"}`, disabled: taken.includes(x.id), note: taken.includes(x.id) ? "이미 골랐어요" : "" }));
+      if (gone) items.unshift({ v: g.targetExtraId, label: `(삭제됨) ${t ? extraName(t) : "기타서비스"}`, disabled: true });
+      return `<div class="gi xg ${gone ? "bad" : ""}" data-gi="x${i}">
+        ${canDel ? `<button class="del" data-act="xdel" data-k="${key}" data-i="${i}">삭제 ✕</button>` : ""}
+        <div class="row"><span class="k">증정할 기타서비스</span><span class="v">${cs(`xtgt:${key}:${i}`, items, g.targetExtraId || "", `data-act="xtgt" data-k="${key}" data-i="${i}"`, { cls: "tgt" })}
+          ${!g.targetExtraId ? `<span class="err">증정할 기타서비스를 고르세요</span>` : ""}${gone ? `<span class="err">증정 대상 기타서비스가 삭제됐어요 — 다른 걸 고르거나 이 줄을 지우세요</span>` : ""}${t && !t.deleted && !t.visible ? `<span class="note">온라인 판매는 감춤 상태지만 증정은 돼요</span>` : ""}</span></div>
+        <div class="row"><span class="k">이용횟수</span><span class="v"><span class="lim-ro">횟수 제한 없음</span><span class="note">기타서비스는 횟수 설정이 없어요</span></span></div>
+        ${periodRow(key, i, g, o, "x")}
+      </div>`;
+    }).join("");
+    const noX = !allX.some((x) => !x.deleted);
+    return `<div class="gf ${on ? "" : "off"} ${on && isOpen ? "opened" : ""}" data-gf="${key}">
+      <div class="gf-h"><button class="sw ${on ? "on" : ""}" data-act="gsw" data-k="${key}" aria-label="구매 시 증정"></button>
+        <span class="t">🎁 구매 시 증정</span>
         <span class="sum ${on ? "" : "muted"}">${on ? esc(giftSummary(p, o)) : "꺼짐"}</span>
-        ${on ? `<button class="tg" data-act="gtog" data-k="${key}">${isOpen ? "접기 ▴" : "설정 ▾"}</button>` : ""}</div>
-      ${on && isOpen ? `<div class="gf-b">${items}<button class="gadd" data-act="gadd" data-k="${key}" ${o.gifts.length >= 3 ? "disabled" : ""}>+ 증정 멤버십 추가 (최대 3개)</button></div>` : ""}
+        ${on ? `<button class="tg" data-act="gtog" data-k="${key}">${isOpen ? "접기 ▲" : "설정 ▼"}</button>` : ""}</div>
+      ${on && isOpen ? `<div class="gf-b">${mItems}${xItems}
+        <div class="adds"><button class="gadd" data-act="gadd" data-k="${key}" ${o.gifts.length >= 3 ? "disabled" : ""}>+ 증정 멤버십 추가 (최대 3개)</button>
+        <button class="gadd" data-act="xadd" data-k="${key}" ${o.extraGifts.length >= 3 || noX || o.extraGifts.length >= allX.filter((x) => !x.deleted).length ? "disabled" : ""}>+ 증정 기타서비스 추가 (최대 3개)</button></div>
+        ${noX ? `<p class="note nox">이 시설에 기타서비스 판매설정이 없어요 — 아래 «기타 서비스 판매 설정»에서 먼저 만들어 주세요</p>` : ""}</div>` : ""}
     </div>`;
+  }
+
+  // 기타 서비스 판매 설정(선택) — 형 캡처 12-09 재현. 시안에서는 노출/감추기·삭제만 눌러 볼 수 있음
+  let xOpen = {};
+  function extrasView() {
+    const xs = D().extras || [];
+    let no = 0;
+    const blocks = xs.map((x) => {
+      if (x.deleted) return GIFT_ON ? `<div class="xb gone"><span>(시안) 삭제된 기타서비스 · ${esc(extraName(x))} — 이걸 증정으로 고른 가격 줄에는 경고가 떠요</span><button class="btn sm" data-xrestore="${x.id}">되살리기(시안)</button></div>` : "";
+      no++;
+      const isOpen = !!xOpen[x.id];
+      const shown = x.rows.slice(0, 3);
+      return `<section class="xb">
+        <div class="blk-h sm">☰ 기타 서비스 ${no} <button class="x" data-xdel="${x.id}" aria-label="기타 서비스 삭제">✕</button></div>
+        <div class="grid2">
+          <div class="fld"><span class="lb">기타 서비스 선택</span><div class="box">${esc(x.kind)} ${CHEV}</div></div>
+          <div class="fld w"><span class="lb">기타 서비스 이름 개별 설정(선택)</span><div class="box">${esc(x.name)}</div></div>
+        </div>
+        ${isOpen ? `<div class="sec"><span class="lb">온라인판매 노출 여부 선택</span><div class="radios">
+            ${rdb(x.visible, "노출", `data-xvis="${x.id}" data-v="1"`)}${rdb(!x.visible, "감추기", `data-xvis="${x.id}" data-v="0"`)}</div></div>
+          <div class="sec chk"><span class="lb b">온라인 결제시 멤버십 기간과 동일한 기간으로만 결제할 수 있게 제한하려면 체크</span><span class="cb ${x.sameOnly ? "on" : ""}" aria-hidden="true"></span></div>
+          <div class="sec"><span class="lb">기타 서비스 기간, 가격 설정</span>
+          ${shown.map((r) => `<div class="pline xr"><span class="hd">☰</span><span class="inp w-per">${r.period}</span><span class="inp sel w-unit">${r.unit}</span><span class="inp w-pr">${won(r.price)}</span><span class="unit">원</span><span class="xx">✕</span></div>`).join("")}
+          ${x.rows.length > shown.length ? `<p class="note more">(시안: 나머지 기간·가격 ${x.rows.length - shown.length}줄 생략)</p>` : ""}
+          <button class="btn-o">+ 기간 추가하기</button></div>` : ""}
+        <button class="more-b" data-xmore="${x.id}">${isOpen ? "접기" : "눌러서 더보기"} <i class="chev w"></i></button>
+      </section>`;
+    }).join("");
+    return `<div class="xs"><h2>기타 서비스 판매 설정(선택)</h2><p class="desc">운동복, 개인락카 등 판매할 기타 서비스 및 옵션을 설정합니다.</p>${blocks}
+      <button class="btn-p" data-xaddblk="1">+ 기타 서비스 추가하기</button></div>`;
   }
 
   function adminView() {
@@ -88,7 +164,7 @@
       <section class="blk">
         <div class="blk-h">☰ 입장이용 멤버십 ${bi + 1} <span class="x">✕</span></div>
         <div class="grid2">
-          <div class="fld"><span class="lb">멤버십 종목 선택</span><div class="box">${esc(p.category)} <span>⌄</span></div></div>
+          <div class="fld"><span class="lb">멤버십 종목 선택</span><div class="box">${esc(p.category)} ${CHEV}</div></div>
           <div class="fld w"><span class="lb">멤버십 이름 개별 설정(선택)</span><div class="box">${esc(p.name)}</div></div>
         </div>
         <div class="sec"><span class="lb red">온라인판매 노출 여부 선택(admin only)</span><div class="radios">${rd(p.visible, "노출")}${rd(!p.visible, "감추기")}</div></div>
@@ -104,41 +180,53 @@
             ${giftPanel(p, o)}
           </div>`).join("")}
       </section>`).join("");
-    return `<div class="adm"><h2>멤버십 판매 설정(필수)</h2><p class="desc">판매할 센터 멤버십 종류 및 가격 설정을 합니다. 최소 1개 이상의 멤버십 정보를 입력해주세요.</p>${blocks}</div>`;
+    return `<div class="adm"><h2>멤버십 판매 설정(필수)</h2><p class="desc">판매할 센터 멤버십 종류 및 가격 설정을 합니다. 최소 1개 이상의 멤버십 정보를 입력해주세요.</p>${blocks}${extrasView()}</div>`;
   }
 
   function findOpt(key) { const [pid, oid] = key.split(":"); const p = prod(pid); return { p, o: p.options.find((x) => x.id === oid) }; }
+  const CLICK_ACTS = ["gsw", "gtog", "gadd", "gdel", "xadd", "xdel"];
   function onAdmin(e) {
     const el = e.target.closest("[data-act]"); if (!el) return;
     const act = el.dataset.act, key = el.dataset.k, i = Number(el.dataset.i);
     if (!key) return;
+    if (e.type === "click" && el.tagName === "INPUT") return;
+    if (e.type !== "click" && CLICK_ACTS.includes(act)) return;
     const { p, o } = findOpt(key);
-    const g = o.gifts[i];
-    if (e.type === "click") {
-      if (act === "gsw") {
-        if (o.gifts.length) o.gifts = [];
-        else { const t = D().products.find((x) => x.id !== p.id && x.category !== p.category) || D().products.find((x) => x.id !== p.id);
-          o.gifts = [{ targetProductId: t ? t.id : "", periodMode: "same", periodValue: 1, periodUnit: "개월", usageKey: t ? E.usageChoices(t)[0]?.key : "" }]; open[key] = true; }
-      } else if (act === "gtog") open[key] = !open[key];
-      else if (act === "gadd" && o.gifts.length < 3) o.gifts.push({ targetProductId: "", periodMode: "same", periodValue: 1, periodUnit: "개월", usageKey: "" });
-      else if (act === "gdel") o.gifts.splice(i, 1);
-      else return;
-    } else {
-      if (act === "gtgt") { const [tid, uk] = el.value.split("|"); g.targetProductId = tid || ""; g.usageKey = uk || ""; }
-      else if (act === "gpm") g.periodMode = el.value;
-      else if (act === "gpv") g.periodValue = Math.max(1, Number(el.value) || 1);
-      else if (act === "gpu") g.periodUnit = el.value;
-      else return;
+    o.extraGifts = o.extraGifts || [];
+    const val = el.dataset.v ?? el.value;
+    const kind = act[0] === "x" ? "x" : "g";
+    const g = kind === "x" ? o.extraGifts[i] : o.gifts[i];
+    const nextId = (pre) => `${pre}_${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
+    if (act === "gsw") {
+      if (o.gifts.length || o.extraGifts.length) { o.gifts = []; o.extraGifts = []; }
+      else { const t = D().products.find((x) => x.id !== p.id && x.category !== p.category) || D().products.find((x) => x.id !== p.id);
+        o.gifts = [{ id: nextId("gr"), targetProductId: t ? t.id : "", periodMode: "same", periodValue: 1, periodUnit: "개월", usageKey: t ? E.usageChoices(t)[0]?.key : "" }]; open[key] = true; }
+    } else if (act === "gtog") open[key] = !open[key];
+    else if (act === "gadd" && o.gifts.length < 3) o.gifts.push({ id: nextId("gr"), targetProductId: "", periodMode: "same", periodValue: 1, periodUnit: "개월", usageKey: "" });
+    else if (act === "xadd" && o.extraGifts.length < 3) {
+      const taken = o.extraGifts.map((y) => y.targetExtraId);
+      const first = (D().extras || []).find((x) => !x.deleted && !taken.includes(x.id));
+      o.extraGifts.push({ id: nextId("xr"), targetExtraId: first ? first.id : "", periodMode: "same", periodValue: 1, periodUnit: "개월" });
     }
+    else if (act === "gdel") o.gifts.splice(i, 1);
+    else if (act === "xdel") o.extraGifts.splice(i, 1);
+    else if (act === "gtgt") { const [tid, uk] = String(val).split("|"); g.targetProductId = tid || ""; g.usageKey = uk || ""; csOpen = null; }
+    else if (act === "xtgt") { g.targetExtraId = val || ""; csOpen = null; }
+    else if (act === "gpm" || act === "xpm") g.periodMode = val;
+    else if (act === "gpv" || act === "xpv") g.periodValue = Math.max(1, parseInt(String(val).replace(/\D/g, ""), 10) || 1);
+    else if (act === "gpu" || act === "xpu") { g.periodUnit = val; csOpen = null; }
+    else return;
     save(); setTimeout(render); // change→재그리기가 blur 중에 노드를 지우면 오류가 나서 한 박자 늦춘다
   }
 
   // ───────── 고객 구매 ─────────
+  // 카드 띠: 멤버십은 종목명(D4), 기타서비스는 이름. 2개 이상이면 «첫 번째 외 n»
   function giftCardLabel(p, o) {
-    const res = E.resolveGifts(D().products, p, o).filter((r) => !r.error);
-    if (!res.length) return "";
-    const first = `${res[0].target.category} ${E.periodLabel(res[0].per.n, res[0].per.unit)}`;
-    return res.length > 1 ? `${first} 외 ${res.length - 1}` : first;
+    const ms = E.resolveGifts(D().products, p, o).filter((r) => !r.error).map((r) => `${r.target.category} ${E.periodLabel(r.per.n, r.per.unit)}`);
+    const xs = E.resolveExtraGifts(D().extras, p, o).filter((r) => !r.error).map((r) => r.label);
+    const all = ms.concat(xs);
+    if (!all.length) return "";
+    return all.length > 1 ? `${all[0]} 외 ${all.length - 1}` : all[0];
   }
   function cardHead(p, o) {
     if (o.usage === "period") return [`${o.count}회`, `${o.period}${o.unit}`];
@@ -184,15 +272,20 @@
     const { p, o } = findOpt(key);
     const start = cart.start || S.START;
     const months = o.unit === "개월" ? Number(o.period) : 1;
-    const extras = S.EXTRAS.map((x) => ({ ...x, on: !!cart.extras[x.id], price: x.monthly * months }));
+    const xgifts = GIFT_ON ? E.previewExtraGifts(D(), ME, p, o, start) : [];
+    const giftedIds = xgifts.map((g) => g.target.id);
+    // 기타옵션 목록 = 판매설정에서 노출 중인 것. 증정으로 들어가는 건 체크 칸을 막고 «증정 포함»(금액 계산은 그대로)
+    const forSale = S.EXTRAS.filter((x) => { const t = ext(x.id); return !t || (t.visible && !t.deleted); });
+    const extras = forSale.map((x) => { const gifted = giftedIds.includes(x.id); return { ...x, gifted, on: !gifted && !!cart.extras[x.id], price: x.monthly * months }; });
     const extraSum = extras.filter((x) => x.on).reduce((a, x) => a + x.price, 0);
     const list = Number(o.listPrice) + extraSum, sale = Number(o.price) + extraSum, disc = list - sale;
     const gifts = GIFT_ON ? E.previewGifts(D(), ME, p, o, start) : [];
     return { p, o, start, end: E.endOf(start, o.period, o.unit), extras, list, sale, disc, pct: Math.floor((disc / list) * 100),
-      point: Math.round(sale * S.POINT_RATE), gifts };
+      point: Math.round(sale * S.POINT_RATE), gifts, xgifts };
   }
   const giftName = (g) => E.productLabel(g.target);
   const giftShort = (g) => `${g.target.category} ${E.periodLabel(g.per.n, g.per.unit)}`; // 혜택 줄은 종목명(D4)
+  const xName = (g) => E.extraLabel(g.target);
 
   function rxHead(title) {
     return `${qs.has("clean") ? `<div class="sb"><b>1:12</b><span>▮▮▮▮ LTE ▭</span></div>` : ""}<div class="rx-hd"><span class="rx-bk" data-go="${title === "옵션선택" ? "shop" : "opt"}"></span><h1>${title}</h1></div>`;
@@ -214,8 +307,17 @@
           <div class="g2">${g.start} ~ ${g.end}</div>
           ${g.chained ? `<div class="g2 ch">보유 중인 ${esc(g.target.category)}(~${g.after})이 끝난 다음 날부터 시작해요</div>` : ""}
           <div class="lock">${ICON_LOCK}결제하면 자동으로 함께 들어가요 · 뺄 수 없어요</div></div>
+        <span class="z">0원</span></div>`).join("") + c.xgifts.map((g) => `<div class="rx-row gift" data-xgift="${g.target.id}">
+        <span class="ic g">${ICON_GIFT()}</span>
+        <div class="gx"><div class="g1"><span class="gt">함께 드려요</span> · <span class="gn">${esc(xName(g))} ${nw(E.periodLabel(g.per.n, g.per.unit) + " ·")}</span> ${nw(`<span class="lim">${E.NO_LIMIT}</span>`)}</div>
+          <div class="g2">${g.start} ~ ${g.end}</div>
+          ${g.chained ? `<div class="g2 ch">보유 중인 ${esc(g.target.kind)}(~${g.after})이 끝난 다음 날부터 시작해요</div>` : ""}
+          <div class="lock">${ICON_LOCK}결제하면 자동으로 함께 들어가요 · 뺄 수 없어요</div></div>
         <span class="z">0원</span></div>`).join("");
-    const ex = c.extras.map((x, i) => `<div class="rx-ex ${i ? "bt" : ""}">
+    const ex = c.extras.map((x, i) => x.gifted ? `<div class="rx-ex ${i ? "bt" : ""} gifted" data-extra-gifted="${x.id}">
+        <div class="h"><i class="gi-ic">${ICON_GIFT(13)}</i><span class="n">${x.name}</span><span class="s pk">증정 포함</span></div>
+        <div class="obox"><span>${o.period}${o.unit} · 증정으로 함께 들어가요</span><span>0원</span></div>
+        <div class="lock">${ICON_LOCK}증정으로 들어가서 따로 고를 수 없어요</div></div>` : `<div class="rx-ex ${i ? "bt" : ""}">
         <label class="h"><input type="checkbox" data-extra="${x.id}" ${x.on ? "checked" : ""}><i></i><span class="n">${x.name}</span><span class="s">${x.on ? "선택함" : "선택 안 함"}</span></label>
         <div class="obox"><span>${o.period}${o.unit} · 멤버십과 동일</span><span>${won(x.price)}원</span></div>
         <div class="lock">${ICON_LOCK}멤버십 기간과 같은 기간만 선택할 수 있어요</div></div>`).join("");
@@ -237,15 +339,21 @@
     const c = checkout(cart.key);
     const { p, o } = c;
     const title = `${E.productLabel(p)} ${o.period}${o.unit}`;
-    const ticketGifts = c.gifts.map((g) => `<div class="tg">${ICON_GIFT(13)}<span>${esc(giftName(g))} ${nw(E.periodLabel(g.per.n, g.per.unit) + " 증정 ·")} ${nw(esc(g.choice.label) + " · 0원")}</span></div>`).join("");
+    const ticketGifts = c.gifts.map((g) => `<div class="tg">${ICON_GIFT(13)}<span>${esc(giftName(g))} ${nw(E.periodLabel(g.per.n, g.per.unit) + " 증정 ·")} ${nw(esc(g.choice.label) + " · 0원")}</span></div>`).join("")
+      + c.xgifts.map((g) => `<div class="tg">${ICON_GIFT(13)}<span>${esc(xName(g))} ${nw(E.periodLabel(g.per.n, g.per.unit) + " 증정 ·")} ${nw(E.NO_LIMIT + " · 0원")}</span></div>`).join("");
     const items = [
       `<div class="it"><div class="t">${esc(title)}</div><div class="r"><span>${c.start} ~ ${c.end}</span><b>${won(o.listPrice)}원</b></div>${GIFT_ON ? `<div class="u">이용횟수 ${nw(esc(E.usageLabel(o)))}</div>` : ""}</div>`,
       ...c.gifts.map((g) => `<div class="it gi2"><div class="t"><span class="chipg">${ICON_GIFT(11)}증정</span>${esc(giftName(g))} ${nw(E.periodLabel(g.per.n, g.per.unit))}</div>
         <div class="r"><span>${g.start} ~ ${g.end}</span><b>0원</b></div><div class="u">이용횟수 ${nw(esc(g.choice.label))} · 결제하면 자동으로 들어가요</div>
         ${g.chained ? `<div class="u ch">보유 중인 ${esc(g.target.category)}(~${g.after})이 끝난 다음 날부터</div>` : ""}</div>`),
+      ...c.xgifts.map((g) => `<div class="it gi2"><div class="t"><span class="chipg">${ICON_GIFT(11)}증정</span>${esc(xName(g))} ${nw(E.periodLabel(g.per.n, g.per.unit))}</div>
+        <div class="r"><span>${g.start} ~ ${g.end}</span><b>0원</b></div><div class="u">${E.NO_LIMIT} · 결제하면 자동으로 들어가요</div>
+        ${g.chained ? `<div class="u ch">보유 중인 ${esc(g.target.kind)}(~${g.after})이 끝난 다음 날부터</div>` : ""}</div>`),
       ...c.extras.filter((x) => x.on).map((x) => `<div class="it"><div class="t">${x.name} ${o.period}${o.unit}</div><div class="r"><span>${c.start} ~ ${c.end}</span><b>${won(x.price)}원</b></div></div>`),
     ].join("");
-    const giftBenefit = c.gifts.length ? ` <span class="nw">+ <em class="gfb">${c.gifts.map(giftShort).map(esc).join(" · ")} 증정</em></span>` : "";
+    const benefitNames = c.gifts.map(giftShort).concat(c.xgifts.map((g) => `${xName(g)} ${E.periodLabel(g.per.n, g.per.unit)}`));
+    const giftBenefit = benefitNames.length ? ` <span class="nw">+ <em class="gfb">${(benefitNames.length > 2 ? `${benefitNames[0]} 외 ${benefitNames.length - 1}개` : benefitNames.join(" · "))
+      .split(" ").map(esc).join(" ")} 증정</em></span>` : "";
     return `<div class="phone rx pay">${rxHead("결제진행")}<div class="rx-body">
       <div class="rx-row"><span class="k b">이용센터</span><span class="v b">${esc(S.CENTER)}</span></div>
       <div class="rx-row tk"><span class="k b">이용권</span><span class="v"><span class="b">${esc(title)}</span>${GIFT_ON ? `<span class="tu">${nw(esc(E.usageLabel(o)))}</span>` : ""}${ticketGifts}</span></div>
@@ -268,7 +376,9 @@
 
   function pay(key) {
     const { p, o } = findOpt(key);
-    const r = E.completePayment(D(), { memberId: ME, productId: p.id, optionId: o.id, start: cart.start || S.START, today: TODAY });
+    const c = checkout(key);
+    const r = E.completePayment(D(), { memberId: ME, productId: p.id, optionId: o.id, start: cart.start || S.START, today: TODAY,
+      extras: c.extras.filter((x) => x.on).map((x) => ({ id: x.id, name: x.name, price: x.price })) });
     save();
     done = { r, p, o };
     view = "done"; render(); scrollTo(0, 0);
@@ -283,10 +393,16 @@
     const { r, p, o } = done;
     const res = E.resolveGifts(D().products, p, o).filter((x) => !x.error);
     const gifts = r.gifts.map((g) => { const x = res.find((y) => y.target.id === g.productId); return { ...g, perLabel: x ? E.periodLabel(x.per.n, x.per.unit) : "" }; });
+    const xres = E.resolveExtraGifts(D().extras, p, o).filter((x) => !x.error);
+    const xg = (r.extraGifts || []).map((g) => { const x = xres.find((y) => y.target.id === g.extraId); return { ...g, perLabel: x ? E.periodLabel(x.per.n, x.per.unit) : "" }; });
+    const xLines = xg.map((g) => `<div class="gl">🎁 <b>${esc(g.name)} ${esc(g.perLabel)}</b> · ${E.NO_LIMIT} <span class="z">0원</span><br>
+      <span class="d">${g.start} ~ ${g.end}</span>
+      ${g.gift.chainedAfter ? `<br><span class="chain">보유 중인 ${esc(g.kind)}(~${g.gift.chainedAfter})이 끝난 다음 날부터 시작해요</span>` : ""}</div>`).join("");
+    const gTitle = gifts.length && xg.length ? "증정 멤버십·기타서비스가 함께 발급됐어요" : xg.length ? "증정 기타서비스가 함께 발급됐어요" : "증정 멤버십이 함께 발급됐어요";
     return `<div class="phone"><div class="ph-top">결제 완료</div><div class="done">
       <div class="ok">✓</div><h5>결제가 완료됐어요</h5><p class="sub">${esc(r.payment.title)} · ${won(r.payment.amount)}원</p>
       <div class="kv" style="margin-top:22px"><span class="k">구매 멤버십</span><span class="v">${esc(E.productLabel(p))}<br><span style="font-weight:400;color:#6B7280;font-size:12.5px">${r.purchase.start} ~ ${r.purchase.end} · ${esc(E.usageLabel(r.purchase))}</span></span></div>
-      ${gifts.length ? `<div class="gbox"><div class="gt">🎁 증정 멤버십이 함께 발급됐어요</div>${giftLines(gifts)}</div>` : ""}
+      ${gifts.length || xg.length ? `<div class="gbox"><div class="gt">🎁 ${gTitle}</div>${giftLines(gifts)}${xLines}</div>` : ""}
       <button class="paybtn" data-go="shop">확인</button>
     </div></div>`;
   }
@@ -312,6 +428,7 @@
     const ms = D().memberships.filter((m) => m.memberId === u.id);
     const pays = D().payments.filter((p) => p.memberId === u.id);
     const logs = D().logs.filter((l) => l.memberId === u.id);
+    const xis = (D().extraItems || []).filter((m) => m.memberId === u.id);
     const dead = (s) => !["active", "scheduled", "paid"].includes(s);
     return `<div class="ad2"><h2>회원 상세 · ${esc(u.name)}</h2><p class="mi">${u.phone} · ${esc(S.CENTER)}</p>
       <h3>보유 멤버십 <button class="btn" data-manual="1">+ 수동 증정</button></h3>
@@ -320,9 +437,16 @@
         <td>${m.price ? won(m.price) + "원" : "0원"}</td><td>${stChip(m.status)}</td>
         <td>${m.source === "gift_auto" ? `<span class="src">결제 ${esc(m.gift.paymentId)}<br>${esc(m.gift.sourceTitle)}${m.gift.chainedAfter ? `<br>기존 ${esc(m.category)} 종료(${m.gift.chainedAfter}) 다음 날 시작` : ""}${m.status === "revoked" ? `<br>${m.revokedAt} 회수 · ${esc(m.revokeReason)}${m.revokeUsage ? ` · 회수 전 ${m.revokeUsage.used}회 사용(${esc(E.usageLabel(m))})` : ""}` : ""}</span>` : m.paymentId ? `<span class="src">결제 ${esc(m.paymentId)}</span>` : `<span class="src">관리자 수동</span>`}</td></tr>`).join("")}
       </tbody></table></div>
+      <h3>기타서비스</h3>
+      <div class="tw"><table><thead><tr><th>기타서비스</th><th>구분</th><th>기간</th><th>이용횟수</th><th>금액</th><th>상태</th><th>출처</th></tr></thead><tbody>
+      ${xis.map((m) => `<tr class="${dead(m.status) ? "dead" : ""}" data-xi="${m.id}"><td><b>${esc(m.name)}</b>${m.kind === "개인락카" ? `<br><span class="src">락카 번호 ${m.lockerNo ? esc(m.lockerNo) + "번" : "— 구매분과 같은 방식으로 배정"}</span>` : ""}</td><td>${sourceChip(m)}</td><td>${m.start} ~ ${m.end}</td><td>${E.NO_LIMIT}</td>
+        <td>${m.price ? won(m.price) + "원" : "0원"}</td><td>${stChip(m.status)}</td>
+        <td>${m.source === "gift_auto" ? `<span class="src">결제 ${esc(m.gift.paymentId)}<br>${esc(m.gift.sourceTitle)}${m.gift.chainedAfter ? `<br>기존 ${esc(m.kind)} 종료(${m.gift.chainedAfter}) 다음 날 시작` : ""}${m.status === "revoked" ? `<br>${m.revokedAt} 회수 · ${esc(m.revokeReason)}${m.revokeAssign ? ` · ${esc(m.revokeAssign)}번 비움` : ""}` : ""}</span>` : `<span class="src">결제 ${esc(m.paymentId)}</span>`}</td></tr>`).join("") || `<tr><td colspan="7" class="empty">기타서비스 없음</td></tr>`}
+      </tbody></table></div>
       <h3>결제 내역</h3>
       <div class="tw"><table><thead><tr><th>결제번호</th><th>결제일</th><th>상품</th><th>금액</th><th>상태</th><th>증정</th><th></th></tr></thead><tbody>
-      ${pays.map((p) => { const gs = D().memberships.filter((m) => m.source === "gift_auto" && m.gift.paymentId === p.id);
+      ${pays.map((p) => { const gs = D().memberships.filter((m) => m.source === "gift_auto" && m.gift.paymentId === p.id)
+          .concat((D().extraItems || []).filter((m) => m.source === "gift_auto" && m.gift.paymentId === p.id));
         return `<tr class="${dead(p.status) ? "dead" : ""}"><td>${esc(p.id)}</td><td>${p.paidAt}</td><td>${esc(p.title)}</td><td>${won(p.amount)}원</td><td>${stChip(p.status)}</td>
         <td>${gs.map((g) => `${esc(g.name)} ${stChip(g.status)}`).join("<br>") || "-"}</td>
         <td>${p.status === "paid" ? `<button class="btn red" data-refund="${p.id}">환불·취소</button>` : ""}</td></tr>`; }).join("")}
@@ -332,20 +456,30 @@
   }
 
   function refundModal(pid) {
+    rfPid = pid;
     const p = D().payments.find((x) => x.id === pid);
-    const gs = D().memberships.filter((m) => m.source === "gift_auto" && m.gift.paymentId === pid && m.status !== "revoked");
+    const pv = E.refundPreview(D(), pid);
+    const gs = pv.memberships, xs = pv.extras;
+    const what = gs.length && xs.length ? "증정 멤버십·기타서비스" : xs.length ? "증정 기타서비스" : "증정 멤버십";
     $("#modal").innerHTML = `<div class="dim c" data-close="1"><div class="mdl"><h5>환불·취소</h5>
       <p>${esc(p.title)} · ${won(p.amount)}원</p>
-      <label class="mi">처리 구분<select id="rf-r"><option value="환불">환불</option><option value="결제취소">결제취소</option></select></label>
-      ${gs.length ? `<div class="warn">이 결제로 자동 발급된 증정 멤버십도 함께 회수됩니다.<br>${gs.map((g) => `🎁 <b>${esc(g.name)}</b> ${g.start}~${g.end} (${E.STATUS_KO[g.status]} · 이용횟수 ${esc(E.usageLabel(g))} 중 ${(g.uses || []).length}회 사용)`).join("<br>")}<br><span class="mi">사용 횟수는 회수 기록에 남습니다.</span></div>` : ""}
+      <div class="mi">처리 구분<div class="seg" role="radiogroup">${["환불", "결제취소"].map((t) => `<button type="button" class="${rfReason === t ? "on" : ""}" data-rfr="${t}" role="radio" aria-checked="${rfReason === t}">${t}</button>`).join("")}</div></div>
+      ${gs.length || xs.length ? `<div class="warn">이 결제로 자동 발급된 ${what}도 함께 회수됩니다.<br>${gs.map((g) => `🎁 <b>${esc(g.name)}</b> ${g.start}~${g.end} (${E.STATUS_KO[g.status]} · 이용횟수 ${esc(E.usageLabel(g))} 중 ${(g.uses || []).length}회 사용)`)
+        .concat(xs.map((g) => `🎁 <b>${esc(g.name)}</b> ${g.start}~${g.end} (${E.STATUS_KO[g.status]} · ${E.NO_LIMIT}${g.lockerNo ? ` · ${esc(g.lockerNo)}번 비움` : ""})`)).join("<br>")}<br><span class="mi">${gs.length ? "사용 횟수는 회수 기록에 남습니다." : "회수 내용은 증정 기록에 남습니다."}</span></div>` : ""}
       <div class="acts"><button class="btn" data-close="1">닫기</button><button class="btn pri" data-dorefund="${pid}">확인</button></div></div></div>`;
   }
 
+  let rfPid = null;
+  let mn = { p: "p_health", s: TODAY, n: "1" }, rfReason = "환불";
+  // 날짜 고르기: 브라우저 기본 날짜 칸 대신 하루씩 앞뒤로 (시안 범위 오늘~+60일)
+  function dateStep(id, v) {
+    return `<span class="dstep" data-ds="${id}"><button type="button" data-dsb="${id}" data-d="-1" aria-label="하루 앞" ${v <= TODAY ? "disabled" : ""}>‹</button><b>${v}</b><button type="button" data-dsb="${id}" data-d="1" aria-label="하루 뒤">›</button></span>`;
+  }
   function manualModal() {
-    $("#modal").innerHTML = `<div class="dim c" data-close="1"><div class="mdl"><h5>수동 증정 (기존 기능 그대로)</h5>
-      <label class="mi">멤버십<select id="mn-p">${D().products.map((p) => `<option value="${p.id}">${esc(E.productLabel(p))}</option>`).join("")}</select></label>
-      <label class="mi">시작일<input type="date" id="mn-s" value="${TODAY}"></label>
-      <label class="mi">기간(개월)<input type="number" id="mn-n" value="1" min="1"></label>
+    $("#modal").innerHTML = `<div class="dim c" data-close="1"><div class="mdl mn"><h5>수동 증정 (기존 기능 그대로)</h5>
+      <div class="mi">멤버십${cs("mn-p", D().products.map((p) => ({ v: p.id, label: E.productLabel(p) })), mn.p, `data-mnp="1"`, { cls: "full" })}</div>
+      <div class="mi">시작일${dateStep("mn-s", mn.s)}</div>
+      <label class="mi">기간(개월)<input type="text" inputmode="numeric" id="mn-n" value="${esc(mn.n)}" class="num full"></label>
       <div class="acts"><button class="btn" data-close="1">닫기</button><button class="btn pri" data-domanual="1">증정</button></div></div></div>`;
   }
 
@@ -356,9 +490,9 @@
         <div class="tile"><div class="k">결제 매출</div><div class="v">${won(v.gross)}원</div></div>
         <div class="tile"><div class="k">환불·취소</div><div class="v">-${won(v.refund)}원</div></div>
         <div class="tile"><div class="k">순매출</div><div class="v">${won(v.net)}원</div></div>
-        <div class="tile g"><div class="k">자동 증정 발급 (매출 제외)</div><div class="v">${v.giftCount}건 · 0원</div></div>
+        <div class="tile g"><div class="k">자동 증정 발급 (매출 제외)</div><div class="v">${v.giftCount + v.extraGiftCount}건 · 0원</div><div class="s">멤버십 ${v.giftCount}건 · 기타서비스 ${v.extraGiftCount}건</div></div>
       </div>
-      <p class="hint">증정 멤버십은 결제가 없는 0원 발급이라 매출·정산·수수료 집계에 들어가지 않습니다. 건수만 따로 셉니다.</p>
+      <p class="hint">증정 멤버십·기타서비스는 결제가 없는 0원 발급이라 매출·정산·수수료 집계에 들어가지 않습니다. 건수만 따로 셉니다.</p>
       <h3>결제 목록</h3><div class="tw"><table><thead><tr><th>결제번호</th><th>결제일</th><th>상품</th><th>금액</th><th>상태</th></tr></thead><tbody>
       ${D().payments.map((p) => `<tr><td>${esc(p.id)}</td><td>${p.paidAt}</td><td>${esc(p.title)}</td><td>${won(p.amount)}원</td><td>${stChip(p.status)}</td></tr>`).join("")}
       </tbody></table></div></div>`;
@@ -367,18 +501,31 @@
   // ───────── 공통 ─────────
   function render() {
     document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.v === view || (["done", "opt", "pay"].includes(view) && a.dataset.v === "shop")));
-    $("#o-exist").checked = st.exist;
-    $("#o-start").value = cart.start;
+    const ex = $("#o-exist"); ex.classList.toggle("on", !!st.exist); ex.setAttribute("aria-checked", String(!!st.exist));
+    $("#o-start-w").innerHTML = dateStep("o-start", cart.start);
     if (view === "done" && !done) view = "shop";
     const V = { admin: adminView, shop: shopView, opt: optView, pay: payView, done: doneView, member: memberView, sales: salesView }[view] || adminView;
     $("#app").innerHTML = V();
     document.body.dataset.view = view;
   }
+  const rerenderModal = () => { if ($("#modal .mdl.mn")) manualModal(); else if (rfPid && $("#modal .mdl")) refundModal(rfPid); };
 
   document.addEventListener("click", (e) => {
     const t = e.target;
+    // 선택 상자 열고 닫기 (바깥 누르면 닫힘)
+    const csb = t.closest("[data-csb]");
+    if (csb) { csOpen = csOpen === csb.dataset.csb ? null : csb.dataset.csb; if ($("#modal .mdl")) rerenderModal(); else render(); return; }
+    if (csOpen && !t.closest(".cs-l")) { csOpen = null; if ($("#modal .mdl")) rerenderModal(); else render(); if (!t.closest("[data-act],[data-go],[data-buy],#nav a,[data-close]")) return; }
+    const mnp = t.closest("[data-mnp]"); if (mnp) { mn.p = mnp.dataset.v; csOpen = null; manualModal(); return; }
+    const dsb = t.closest("[data-dsb]"); if (dsb) {
+      const id = dsb.dataset.dsb, d = Number(dsb.dataset.d);
+      if (id === "o-start") { const v = E.addDays(cart.start, d); cart.start = v < TODAY ? TODAY : v; render(); }
+      else { const v = E.addDays(mn.s, d); mn.s = v < TODAY ? TODAY : v; manualModal(); }
+      return;
+    }
+    const rfr = t.closest("[data-rfr]"); if (rfr) { rfReason = rfr.dataset.rfr; refundModal(rfPid); return; }
     const nav = t.closest("#nav a"); if (nav) { view = nav.dataset.v; done = null; render(); scrollTo(0, 0); return; }
-    if (t.dataset.close && (t.classList.contains("dim") ? t === e.target : true)) { $("#modal").innerHTML = ""; return; }
+    if (t.dataset.close && (t.classList.contains("dim") ? t === e.target : true)) { $("#modal").innerHTML = ""; rfPid = null; return; }
     const buy = t.closest("[data-buy]"); if (buy) { cart = { ...cart, key: buy.dataset.buy, extras: {} }; view = "opt"; render(); scrollTo(0, 0); return; }
     const use = t.closest("[data-use]"); if (use) {
       const m = D().memberships.find((x) => x.id === use.dataset.use);
@@ -387,14 +534,20 @@
     }
     const pb = t.closest("[data-pay]"); if (pb) return pay(pb.dataset.pay);
     const go = t.closest("[data-go]"); if (go) { view = go.dataset.go; done = null; render(); scrollTo(0, 0); return; }
-    const rf = t.closest("[data-refund]"); if (rf) return refundModal(rf.dataset.refund);
+    const rf = t.closest("[data-refund]"); if (rf) { rfReason = "환불"; return refundModal(rf.dataset.refund); }
     const drf = t.closest("[data-dorefund]"); if (drf) {
-      const r = E.refundPayment(D(), drf.dataset.dorefund, { today: TODAY, reason: $("#rf-r").value });
-      save(); $("#modal").innerHTML = ""; render(); toast(`처리 완료 · 증정 ${r.revoked.length}건 회수`); return;
+      const r = E.refundPayment(D(), drf.dataset.dorefund, { today: TODAY, reason: rfReason });
+      save(); $("#modal").innerHTML = ""; rfPid = null; render(); toast(`처리 완료 · 증정 ${r.revoked.length + (r.revokedExtras || []).length}건 회수`); return;
     }
-    if (t.closest("[data-manual]")) return manualModal();
+    // 기타 서비스 판매설정 (시안 조작: 더보기·노출/감추기·삭제·되살리기)
+    const xm = t.closest("[data-xmore]"); if (xm) { xOpen[xm.dataset.xmore] = !xOpen[xm.dataset.xmore]; render(); return; }
+    const xv = t.closest("[data-xvis]"); if (xv) { ext(xv.dataset.xvis).visible = xv.dataset.v === "1"; save(); render(); toast(xv.dataset.v === "1" ? "노출로 바꿨어요" : "감추기로 바꿨어요 — 증정은 그대로 돼요"); return; }
+    const xd = t.closest("[data-xdel]"); if (xd) { ext(xd.dataset.xdel).deleted = true; save(); render(); toast("(시안) 기타서비스를 삭제했어요 — 증정 줄에 경고가 떠요"); return; }
+    const xr = t.closest("[data-xrestore]"); if (xr) { ext(xr.dataset.xrestore).deleted = false; save(); render(); toast("되살렸어요"); return; }
+    if (t.closest("[data-xaddblk]")) { toast("시안에서는 기타 서비스를 새로 만들지 않아요"); return; }
+    if (t.closest("[data-manual]")) { mn = { p: "p_health", s: TODAY, n: "1" }; return manualModal(); }
     if (t.closest("[data-domanual]")) {
-      const p = prod($("#mn-p").value), s = $("#mn-s").value || TODAY, n = Math.max(1, Number($("#mn-n").value) || 1), o = p.options[0];
+      const p = prod(mn.p), s = mn.s || TODAY, n = Math.max(1, parseInt(($("#mn-n").value || "").replace(/\D/g, ""), 10) || 1), o = p.options[0];
       const m = { id: "ms_m" + Date.now().toString(36), memberId: ME, productId: p.id, category: p.category, name: E.productLabel(p), usage: o.usage, count: Number(o.count),
         start: s, end: E.endOf(s, n, "개월"), price: 0, source: "gift_manual", paymentId: null, gift: null };
       m.status = E.statusOf(m.start, m.end, TODAY);
@@ -405,12 +558,14 @@
   });
   document.addEventListener("change", (e) => {
     if (e.target.dataset.extra) { cart.extras[e.target.dataset.extra] = e.target.checked; render(); return; }
-    if (e.target.id === "o-start") { cart.start = e.target.value < TODAY ? TODAY : e.target.value; render(); return; }
     if (view === "admin") onAdmin(e);
   });
-  $("#o-reset").addEventListener("click", () => { st = fresh(st.exist); open = {}; done = null; save(); render(); toast("처음 상태로 돌렸어요"); });
-  $("#o-exist").addEventListener("change", (e) => { st = fresh(e.target.checked); done = null; save(); render(); toast(e.target.checked ? "헬스(~12-20) 보유 상태로 처음부터" : "헬스 없는 상태로 처음부터"); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && csOpen) { csOpen = null; if ($("#modal .mdl")) rerenderModal(); else render(); } });
+  $("#o-reset").addEventListener("click", () => { st = fresh(st.exist); open = {}; xOpen = {}; done = null; save(); render(); toast("처음 상태로 돌렸어요"); });
+  $("#o-exist").addEventListener("click", () => { st = fresh(!st.exist); done = null; save(); render(); toast(st.exist ? "헬스(~12-20) 보유 상태로 처음부터" : "헬스 없는 상태로 처음부터"); });
   if (!GIFT_ON) $(".demo-opt").insertAdjacentHTML("afterbegin", `<span class="mode">수정 전 화면 (증정 기능 없음)</span>`);
   if (qs.get("open")) qs.get("open").split(",").forEach((k) => (open[k] = true));
+  if (qs.get("xopen")) qs.get("xopen").split(",").forEach((k) => (xOpen[k] = true));
+  if (qs.get("xdel")) qs.get("xdel").split(",").forEach((k) => { const x = ext(k); if (x) x.deleted = true; });
   save(); render();
 })();
