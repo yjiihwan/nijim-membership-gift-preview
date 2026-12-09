@@ -127,11 +127,11 @@
       ${on && isOpen ? `<div class="gf-b">${mItems}${xItems}
         <div class="adds"><button class="gadd" data-act="gadd" data-k="${key}" ${o.gifts.length >= 3 ? "disabled" : ""}>+ 증정 멤버십 추가 (최대 3개)</button>
         <button class="gadd" data-act="xadd" data-k="${key}" ${o.extraGifts.length >= 3 || noX || o.extraGifts.length >= allX.filter((x) => !x.deleted).length ? "disabled" : ""}>+ 증정 부가서비스 추가 (최대 3개)</button></div>
-        ${noX ? `<p class="note nox">이 시설에 부가서비스 판매설정이 없어요 — 아래 «부가 서비스 판매 설정»에서 먼저 만들어 주세요</p>` : ""}</div>` : ""}
+        ${noX ? `<p class="note nox">이 시설에 부가서비스 판매설정이 없어요 — 아래 «부가서비스 판매 설정»에서 먼저 만들어 주세요</p>` : ""}</div>` : ""}
     </div>`;
   }
 
-  // 부가 서비스 판매 설정(선택) — 형 캡처 12-09 재현. 시안에서는 노출/감추기·삭제만 눌러 볼 수 있음
+  // 부가서비스 판매 설정(선택) — 형 캡처 12-09 재현. 시안에서는 노출/감추기·삭제만 눌러 볼 수 있음
   let xOpen = {};
   function extrasView() {
     const xs = D().extras || [];
@@ -142,23 +142,23 @@
       const isOpen = !!xOpen[x.id];
       const shown = x.rows.slice(0, 3);
       return `<section class="xb">
-        <div class="blk-h sm">☰ 부가 서비스 ${no} <button class="x" data-xdel="${x.id}" aria-label="부가 서비스 삭제">✕</button></div>
+        <div class="blk-h sm">☰ 부가서비스 ${no} <button class="x" data-xdel="${x.id}" aria-label="부가서비스 삭제">✕</button></div>
         <div class="grid2">
-          <div class="fld"><span class="lb">부가 서비스 선택</span><div class="box">${esc(x.kind)} ${CHEV}</div></div>
-          <div class="fld w"><span class="lb">부가 서비스 이름 개별 설정(선택)</span><div class="box">${esc(x.name)}</div></div>
+          <div class="fld"><span class="lb">부가서비스 선택</span><div class="box">${esc(x.kind)} ${CHEV}</div></div>
+          <div class="fld w"><span class="lb">부가서비스 이름 개별 설정(선택)</span><div class="box">${esc(x.name)}</div></div>
         </div>
         ${isOpen ? `<div class="sec"><span class="lb">온라인판매 노출 여부 선택</span><div class="radios">
             ${rdb(x.visible, "노출", `data-xvis="${x.id}" data-v="1"`)}${rdb(!x.visible, "감추기", `data-xvis="${x.id}" data-v="0"`)}</div></div>
           <div class="sec chk"><span class="lb b">온라인 결제시 멤버십 기간과 동일한 기간으로만 결제할 수 있게 제한하려면 체크</span><span class="cb ${x.sameOnly ? "on" : ""}" aria-hidden="true"></span></div>
-          <div class="sec"><span class="lb">부가 서비스 기간, 가격 설정</span>
+          <div class="sec"><span class="lb">부가서비스 기간, 가격 설정</span>
           ${shown.map((r) => `<div class="pline xr"><span class="hd">☰</span><span class="inp w-per">${r.period}</span><span class="inp sel w-unit">${r.unit}</span><span class="inp w-pr">${won(r.price)}</span><span class="unit">원</span><span class="xx">✕</span></div>`).join("")}
           ${x.rows.length > shown.length ? `<p class="note more">(시안: 나머지 기간·가격 ${x.rows.length - shown.length}줄 생략)</p>` : ""}
           <button class="btn-o">+ 기간 추가하기</button></div>` : ""}
         <button class="more-b" data-xmore="${x.id}">${isOpen ? "접기" : "눌러서 더보기"} <i class="chev w"></i></button>
       </section>`;
     }).join("");
-    return `<div class="xs"><h2>부가 서비스 판매 설정(선택)</h2><p class="desc">운동복, 개인락카 등 판매할 부가 서비스를 설정합니다.</p>${blocks}
-      <button class="btn-p" data-xaddblk="1">+ 부가 서비스 추가하기</button></div>`;
+    return `<div class="xs"><h2>부가서비스 판매 설정(선택)</h2><p class="desc">운동복, 개인락카 등 판매할 부가서비스를 설정합니다.</p>${blocks}
+      <button class="btn-p" data-xaddblk="1">+ 부가서비스 추가하기</button></div>`;
   }
 
   function adminView() {
@@ -541,12 +541,12 @@
       const r = E.refundPayment(D(), drf.dataset.dorefund, { today: TODAY, reason: rfReason });
       save(); $("#modal").innerHTML = ""; rfPid = null; render(); toast(`처리 완료 · 증정 ${r.revoked.length + (r.revokedExtras || []).length}건 회수`); return;
     }
-    // 부가 서비스 판매설정 (시안 조작: 더보기·노출/감추기·삭제·되살리기)
+    // 부가서비스 판매설정 (시안 조작: 더보기·노출/감추기·삭제·되살리기)
     const xm = t.closest("[data-xmore]"); if (xm) { xOpen[xm.dataset.xmore] = !xOpen[xm.dataset.xmore]; render(); return; }
     const xv = t.closest("[data-xvis]"); if (xv) { ext(xv.dataset.xvis).visible = xv.dataset.v === "1"; save(); render(); toast(xv.dataset.v === "1" ? "노출로 바꿨어요" : "감추기로 바꿨어요 — 증정은 그대로 돼요"); return; }
     const xd = t.closest("[data-xdel]"); if (xd) { ext(xd.dataset.xdel).deleted = true; save(); render(); toast("(시안) 부가서비스를 삭제했어요 — 증정 줄에 경고가 떠요"); return; }
     const xr = t.closest("[data-xrestore]"); if (xr) { ext(xr.dataset.xrestore).deleted = false; save(); render(); toast("되살렸어요"); return; }
-    if (t.closest("[data-xaddblk]")) { toast("시안에서는 부가 서비스를 새로 만들지 않아요"); return; }
+    if (t.closest("[data-xaddblk]")) { toast("시안에서는 부가서비스를 새로 만들지 않아요"); return; }
     if (t.closest("[data-manual]")) { mn = { p: "p_health", s: TODAY, n: "1" }; return manualModal(); }
     if (t.closest("[data-domanual]")) {
       const p = prod(mn.p), s = mn.s || TODAY, n = Math.max(1, parseInt(($("#mn-n").value || "").replace(/\D/g, ""), 10) || 1), o = p.options[0];

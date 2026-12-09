@@ -373,7 +373,7 @@ input.num.full{width:100%;text-align:left;margin-top:6px;height:34px}
 .gadd:disabled{opacity:.4;cursor:not-allowed}
 .note.nox{margin-top:8px;font-size:12px;color:#9AA0AC}
 
-/* 부가 서비스 판매 설정 (형 캡처 12-09 재현) */
+/* 부가서비스 판매 설정 (형 캡처 12-09 재현) */
 .xs{margin-top:44px;border-top:1px solid #1F2430;padding-top:26px}
 .xs h2{color:#E8336D;font-size:22px;font-weight:600}
 .xb{border:1px solid #E3E5EA;border-radius:4px;margin-top:20px;padding:20px 16px 18px}
