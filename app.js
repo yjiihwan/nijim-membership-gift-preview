@@ -331,7 +331,7 @@
       ${o.listPrice > o.price ? `<div class="rx-row ev"><span class="ic t">${ICON_TAG}</span><span class="et">이벤트 할인</span><span class="pill">${won(o.listPrice - o.price)}원 할인 · ${Math.floor(((o.listPrice - o.price) / o.listPrice) * 100)}%↓</span></div>` : ""}
       ${gifts}
       <div class="rx-row"><span class="k">이용기간</span><span class="v d">${c.start} ~ ${c.end}</span></div>
-      <div class="rx-exh"><b>부가서비스 ${c.extras.length}</b><span>${nOn ? `${nOn}개 선택` : "선택 안 함"}</span></div>
+      <div class="rx-exh"><b>부가서비스</b><span>${nOn ? `${nOn}개 선택` : "선택 안 함"}</span></div>
       <p class="rx-exd">체크해서 부가서비스를 넣거나 뺄 수 있어요</p>
       ${ex}
     </div>${rxBar(c, "합계총액", "선택완료", `data-go="pay"`)}</div>`;
@@ -400,10 +400,15 @@
     const xLines = xg.map((g) => `<div class="gl">🎁 <b>${esc(g.name)} ${esc(g.perLabel)}</b> · ${E.NO_LIMIT} <span class="z">0원</span><br>
       <span class="d">${g.start} ~ ${g.end}</span>
       ${g.gift.chainedAfter ? `<br><span class="chain">보유 중인 ${esc(g.kind)}(~${g.gift.chainedAfter})${iga(g.kind)} 끝난 다음 날부터 시작해요</span>` : ""}</div>`).join("");
+    // 이 결제로 받은 부가서비스: 돈 내고 산 것(금액) + 증정(«증정» 표시·0원). 하나도 없으면 줄 자체를 안 그림
+    const paidX = (D().extraItems || []).filter((x) => x.paymentId === r.payment.id && x.source === "purchase");
+    const xRows = paidX.map((x) => `<span class="xl"><span class="xn">${esc(x.name)} · ${nw(`${o.period}${o.unit} · ${won(x.price)}원`)}</span></span>`)
+      .concat(xg.map((g) => `<span class="xl"><span class="chipg">증정</span><span class="xn">${esc(g.name)} · ${nw(`${esc(g.perLabel)} · 0원`)}</span></span>`)).join("");
     const gTitle = gifts.length && xg.length ? "증정 멤버십·부가서비스가 함께 발급됐어요" : xg.length ? "증정 부가서비스가 함께 발급됐어요" : "증정 멤버십이 함께 발급됐어요";
     return `<div class="phone"><div class="ph-top">결제 완료</div><div class="done">
       <div class="ok">✓</div><h5>결제가 완료됐어요</h5><p class="sub">${esc(r.payment.title)} · ${won(r.payment.amount)}원</p>
       <div class="kv" style="margin-top:22px"><span class="k">구매 멤버십</span><span class="v">${esc(E.productLabel(p))}<br><span style="font-weight:400;color:#6B7280;font-size:12.5px">${r.purchase.start} ~ ${r.purchase.end} · ${esc(E.usageLabel(r.purchase))}</span></span></div>
+      ${xRows ? `<div class="kv xk"><span class="k">부가서비스</span><span class="v">${xRows}</span></div>` : ""}
       ${gifts.length || xg.length ? `<div class="gbox"><div class="gt">🎁 ${gTitle}</div>${giftLines(gifts)}${xLines}</div>` : ""}
       <button class="paybtn" data-go="shop">확인</button>
     </div></div>`;

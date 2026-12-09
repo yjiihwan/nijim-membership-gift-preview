@@ -109,6 +109,10 @@ input,select{font:inherit;color:inherit}
 .kv{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid #F0F0F2;font-size:14px;gap:12px}
 .kv .k{color:#6B7280;flex:none}.kv .v{font-weight:600;text-align:right}
 .kv input{border:1px solid #D5D4DA;border-radius:6px;height:32px;padding:0 8px;font-size:14px}
+.kv.xk{align-items:flex-start}
+.kv.xk .v{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.kv.xk .xl{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;font-weight:600}
+.kv.xk .chipg{display:inline-flex;align-items:center;background:#FDE6EE;color:#C2185B;font-size:12px;font-weight:700;border-radius:4px;padding:1px 6px}
 .gbox{margin-top:14px;border:1px solid #F6C6D5;background:#FFF5F8;border-radius:10px;padding:12px 14px}
 .gbox .gt{font-size:14px;font-weight:800;color:#C2185B}
 .gbox .gl{margin-top:8px;font-size:13.5px;line-height:1.55}
