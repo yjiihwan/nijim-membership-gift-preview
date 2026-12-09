@@ -167,7 +167,7 @@
     const pid = paymentId || nid("pay_");
     if (state.payments.some((p) => p.id === pid)) return { payment: state.payments.find((p) => p.id === pid), gifts: [], extraGifts: [], duplicate: true };
 
-    // 옵션선택에서 돈 내고 고른 부가서비스(있으면) — 금액 계산은 옵션선택 화면과 같은 값을 그대로 받는다
+    // 부가서비스 선택에서 돈 내고 고른 부가서비스(있으면) — 금액 계산은 부가서비스 선택 화면과 같은 값을 그대로 받는다
     const paidExtras = (extras || []).filter((x) => x && x.price >= 0);
     // 증정으로 들어가는 부가서비스를 같은 결제에서 또 사게 하지 않는다(서버 검증 — 화면은 체크 칸을 막음)
     const giftedIds = resolveExtraGifts(state.extras, product, option).filter((r) => !r.error).map((r) => r.target.id);

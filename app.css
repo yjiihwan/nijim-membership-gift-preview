@@ -186,7 +186,7 @@ td .src{font-size:12px;color:#8A90A0}
   .tiles{grid-template-columns:repeat(2,1fr)}
 }
 
-/* ── v1.1 실결제 화면 재현 (형 캡처 옵션선택·결제진행: 1179px 캡처 ÷3 = CSS px) ── */
+/* ── v1.1 실결제 화면 재현 (형 캡처 부가서비스 선택·결제진행: 1179px 캡처 ÷3 = CSS px) ── */
 html.clean .demo{display:none}
 .nw{white-space:nowrap}
 .rx{color:#111;letter-spacing:-0.3px;padding-bottom:230px}
@@ -390,7 +390,7 @@ input.num.full{width:100%;text-align:left;margin-top:6px;height:34px}
 .btn-p{margin-top:20px;height:38px;padding:0 34px;border:0;border-radius:4px;background:#E8336D;color:#fff;font-size:13px;font-weight:600;box-shadow:0 1px 3px rgba(17,24,39,.15)}
 .xb.gone{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#F7F7F9;color:#6B7280;font-size:13px;padding:12px 16px}
 
-/* 고객 옵션선택: 증정으로 들어가는 기타옵션 */
+/* 고객 부가서비스 선택: 증정으로 들어가는 부가서비스 */
 .rx-ex.gifted .h{cursor:default}
 .rx-ex .gi-ic{width:21px;height:21px;border-radius:6px;background:#FDE6EE;color:#F02567;display:inline-flex;align-items:center;justify-content:center;flex:none;font-style:normal}
 .rx-ex .s.pk{color:#F02567;font-weight:600}

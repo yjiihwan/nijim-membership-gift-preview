@@ -14,7 +14,7 @@
   let view = qs.get("v") === "my" ? "admin" : (qs.get("v") || "admin");
   let open = {}; // 관리자 증정 칸 펼침 상태
   let done = null; // 결제 완료 화면 데이터
-  // 옵션선택·결제진행에서 고른 상품 (주소 ?buy=p_pt_event:e12&start=2026-11-27 로 바로 열 수 있음)
+  // 부가서비스 선택·결제진행에서 고른 상품 (주소 ?buy=p_pt_event:e12&start=2026-11-27 로 바로 열 수 있음)
   let cart = { key: qs.get("buy") || "p_pt_event:e12", start: qs.get("start") || S.START, extras: {} };
 
   function fresh(exist) { return { exist, data: S.seed({ withGifts: GIFT_ON, withExistingHealth: exist }) }; }
@@ -157,7 +157,7 @@
         <button class="more-b" data-xmore="${x.id}">${isOpen ? "접기" : "눌러서 더보기"} <i class="chev w"></i></button>
       </section>`;
     }).join("");
-    return `<div class="xs"><h2>부가 서비스 판매 설정(선택)</h2><p class="desc">운동복, 개인락카 등 판매할 부가 서비스 및 옵션을 설정합니다.</p>${blocks}
+    return `<div class="xs"><h2>부가 서비스 판매 설정(선택)</h2><p class="desc">운동복, 개인락카 등 판매할 부가 서비스를 설정합니다.</p>${blocks}
       <button class="btn-p" data-xaddblk="1">+ 부가 서비스 추가하기</button></div>`;
   }
 
@@ -264,7 +264,7 @@
       <div class="ins"><i></i>최대 <b>7개월</b> 무이자 할부</div><h3>멤버십 구매</h3>${secs}<div style="height:40px"></div></div>`;
   }
 
-  // ───────── 실결제 화면 재현: 옵션선택 → 결제진행 (형 캡처 구조 그대로, 증정 줄만 끼워 넣음) ─────────
+  // ───────── 실결제 화면 재현: 부가서비스 선택(실서버 옛 이름 옵션선택) → 결제진행 (형 캡처 구조 그대로, 증정 줄만 끼워 넣음) ─────────
   const ICON_TAG = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/></svg>`;
   const ICON_GIFT = (w = 13, sw = 2.4) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8S10.5 3 7.5 3.8C5.6 4.3 6.5 8 12 8zm0 0s1.5-5 4.5-4.2C18.4 4.3 17.5 8 12 8z"/></svg>`;
   const ICON_LOCK = `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M7 10V8a5 5 0 0 1 10 0v2h1.5a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1zm2.5 0h5V8a2.5 2.5 0 0 0-5 0z"/></svg>`;
@@ -276,7 +276,7 @@
     const months = o.unit === "개월" ? Number(o.period) : 1;
     const xgifts = GIFT_ON ? E.previewExtraGifts(D(), ME, p, o, start) : [];
     const giftedIds = xgifts.map((g) => g.target.id);
-    // 기타옵션 목록 = 판매설정에서 노출 중인 것. 증정으로 들어가는 건 체크 칸을 막고 «증정 포함»(금액 계산은 그대로)
+    // 부가서비스 목록 = 판매설정에서 노출 중인 것. 증정으로 들어가는 건 체크 칸을 막고 «증정 포함»(금액 계산은 그대로)
     const forSale = S.EXTRAS.filter((x) => { const t = ext(x.id); return !t || (t.visible && !t.deleted); });
     const extras = forSale.map((x) => { const gifted = giftedIds.includes(x.id); return { ...x, gifted, on: !gifted && !!cart.extras[x.id], price: x.monthly * months }; });
     const extraSum = extras.filter((x) => x.on).reduce((a, x) => a + x.price, 0);
@@ -290,7 +290,7 @@
   const xName = (g) => E.extraLabel(g.target);
 
   function rxHead(title) {
-    return `${qs.has("clean") ? `<div class="sb"><b>1:12</b><span>▮▮▮▮ LTE ▭</span></div>` : ""}<div class="rx-hd"><span class="rx-bk" data-go="${title === "옵션선택" ? "shop" : "opt"}"></span><h1>${title}</h1></div>`;
+    return `${qs.has("clean") ? `<div class="sb"><b>1:12</b><span>▮▮▮▮ LTE ▭</span></div>` : ""}<div class="rx-hd"><span class="rx-bk" data-go="${title === "부가서비스 선택" ? "shop" : "opt"}"></span><h1>${title}</h1></div>`;
   }
   function rxBar(c, label, btn, act) {
     return `<div class="rx-bar">
@@ -324,15 +324,15 @@
         <div class="obox"><span>${o.period}${o.unit} · 멤버십과 동일</span><span>${won(x.price)}원</span></div>
         <div class="lock">${ICON_LOCK}멤버십 기간과 같은 기간만 선택할 수 있어요</div></div>`).join("");
     const nOn = c.extras.filter((x) => x.on).length;
-    return `<div class="phone rx">${rxHead("옵션선택")}<div class="rx-body">
+    return `<div class="phone rx">${rxHead("부가서비스 선택")}<div class="rx-body">
       <div class="rx-row ms"><span class="k">멤버십</span>
         <span class="v"><span class="nm">${esc(E.productLabel(p))}</span>${GIFT_ON ? `<span class="lim">${nw(esc(E.usageLabel(o)))}</span>` : ""}</span>
         <span class="pr">${o.listPrice > o.price ? `<s>${won(o.listPrice)}원</s>` : ""}<b>${won(o.price)}원</b></span></div>
       ${o.listPrice > o.price ? `<div class="rx-row ev"><span class="ic t">${ICON_TAG}</span><span class="et">이벤트 할인</span><span class="pill">${won(o.listPrice - o.price)}원 할인 · ${Math.floor(((o.listPrice - o.price) / o.listPrice) * 100)}%↓</span></div>` : ""}
       ${gifts}
       <div class="rx-row"><span class="k">이용기간</span><span class="v d">${c.start} ~ ${c.end}</span></div>
-      <div class="rx-exh"><b>기타옵션 ${c.extras.length}</b><span>${nOn ? `${nOn}개 선택` : "선택 안 함"}</span></div>
-      <p class="rx-exd">체크해서 옵션을 넣거나 뺄 수 있어요</p>
+      <div class="rx-exh"><b>부가서비스 ${c.extras.length}</b><span>${nOn ? `${nOn}개 선택` : "선택 안 함"}</span></div>
+      <p class="rx-exd">체크해서 부가서비스를 넣거나 뺄 수 있어요</p>
       ${ex}
     </div>${rxBar(c, "합계총액", "선택완료", `data-go="pay"`)}</div>`;
   }

@@ -1,4 +1,4 @@
-/* 시안용 더미 데이터 — 형 캡처(판매설정, 옵션선택·결제진행, 12-09 부가서비스 판매설정) 값을 옮김.
+/* 시안용 더미 데이터 — 형 캡처(판매설정, 옵션선택(→부가서비스 선택)·결제진행, 12-09 부가서비스 판매설정) 값을 옮김.
    v2.0: 가격 줄 증정 = 멤버십 gifts[] + 부가서비스 extraGifts[] (부가서비스는 이용횟수 없음 = 횟수 제한 없음)
    이용횟수 제한 usage: unlimited(무제한) / daily(하루 n회) / weekly(주 n회) / monthly(월 n회) / period(기간 내 n회) */
 (function (root) {
@@ -77,7 +77,7 @@
     return { products, extras, extraItems, members, memberships, payments, logs };
   }
 
-  // 옵션선택 «기타옵션» (형 캡처: 운동복·개인락카 — 멤버십 기간과 같은 기간, 월 5,000원). v2.0: 판매설정 extras 중 노출+«멤버십 기간과 동일» 블록과 같은 것
+  // 부가서비스 선택 화면의 부가서비스 목록 (형 캡처: 운동복·개인락카 — 멤버십 기간과 같은 기간, 월 5,000원). v2.0: 판매설정 extras 중 노출+«멤버십 기간과 동일» 블록과 같은 것
   const EXTRAS = [{ id: "x_wear", name: "운동복", monthly: 5000 }, { id: "x_locker", name: "개인락카", monthly: 5000 }];
 
   root.GiftSeed = { seed, TODAY: "2026-11-17", START: "2026-11-27", CENTER: "엔짐 답십리점", POINT_RATE: 0.012, EXTRAS };

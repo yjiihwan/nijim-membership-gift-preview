@@ -258,7 +258,7 @@ ok("T57 1월 31일 시작 1개월: 부가서비스 증정 종료일 = 구매 멤
   assert.equal(r.extraGifts[0].end, r.purchase.end);
   assert.equal(r.extraGifts[0].end, "2027-02-27");
 });
-ok("T58 돈 내고 고른 기타옵션은 결제 금액에 들어가고(옵션선택 합계와 같음) 환불 때 «환불», 증정은 «회수»", () => {
+ok("T58 돈 내고 고른 부가서비스는 결제 금액에 들어가고(부가서비스 선택 합계와 같음) 환불 때 «환불», 증정은 «회수»", () => {
   const s = seed({ withExistingHealth: false });
   const r = E.completePayment(s, { memberId: "u1", productId: "p_pt_event", optionId: "e12", start: "2026-11-27", today: TODAY, extras: [{ id: "x_locker", name: "개인락카", price: 10000 }] });
   assert.equal(r.payment.amount, 770000);
