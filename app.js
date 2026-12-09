@@ -4,6 +4,8 @@
   const GIFT_ON = qs.get("gift") !== "0"; // ?gift=0 = 수정 전 화면(증정 기능 없음) 대조용
   const KEY = GIFT_ON ? "mg_state_v2" : "mg_state_before_v2"; // v2.0: 상태 모양이 바뀌어 v1.3 시안(/v1.3/)과 따로 저장
   const $ = (s, el = document) => el.querySelector(s);
+  // 받침 있으면 «이», 없으면 «가» (헬스가 / 운동복이)
+  const iga = (w) => { const c = String(w ?? "").trim().slice(-1).charCodeAt(0) - 0xac00; return c >= 0 && c <= 11171 && c % 28 === 0 ? "가" : "이"; };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const won = (n) => Number(n).toLocaleString("ko-KR");
   const ME = "u1";
@@ -305,13 +307,13 @@
         <span class="ic g">${ICON_GIFT()}</span>
         <div class="gx"><div class="g1"><span class="gt">함께 드려요</span> · <span class="gn">${esc(giftName(g))} ${nw(E.periodLabel(g.per.n, g.per.unit) + " ·")}</span> ${nw(`<span class="lim">${esc(g.choice.label)}</span>`)}</div>
           <div class="g2">${g.start} ~ ${g.end}</div>
-          ${g.chained ? `<div class="g2 ch">보유 중인 ${esc(g.target.category)}(~${g.after})이 끝난 다음 날부터 시작해요</div>` : ""}
+          ${g.chained ? `<div class="g2 ch">보유 중인 ${esc(g.target.category)}(~${g.after})${iga(g.target.category)} 끝난 다음 날부터 시작해요</div>` : ""}
           <div class="lock">${ICON_LOCK}결제하면 자동으로 함께 들어가요 · 뺄 수 없어요</div></div>
         <span class="z">0원</span></div>`).join("") + c.xgifts.map((g) => `<div class="rx-row gift" data-xgift="${g.target.id}">
         <span class="ic g">${ICON_GIFT()}</span>
         <div class="gx"><div class="g1"><span class="gt">함께 드려요</span> · <span class="gn">${esc(xName(g))} ${nw(E.periodLabel(g.per.n, g.per.unit) + " ·")}</span> ${nw(`<span class="lim">${E.NO_LIMIT}</span>`)}</div>
           <div class="g2">${g.start} ~ ${g.end}</div>
-          ${g.chained ? `<div class="g2 ch">보유 중인 ${esc(g.target.kind)}(~${g.after})이 끝난 다음 날부터 시작해요</div>` : ""}
+          ${g.chained ? `<div class="g2 ch">보유 중인 ${esc(g.target.kind)}(~${g.after})${iga(g.target.kind)} 끝난 다음 날부터 시작해요</div>` : ""}
           <div class="lock">${ICON_LOCK}결제하면 자동으로 함께 들어가요 · 뺄 수 없어요</div></div>
         <span class="z">0원</span></div>`).join("");
     const ex = c.extras.map((x, i) => x.gifted ? `<div class="rx-ex ${i ? "bt" : ""} gifted" data-extra-gifted="${x.id}">
@@ -345,10 +347,10 @@
       `<div class="it"><div class="t">${esc(title)}</div><div class="r"><span>${c.start} ~ ${c.end}</span><b>${won(o.listPrice)}원</b></div>${GIFT_ON ? `<div class="u">이용횟수 ${nw(esc(E.usageLabel(o)))}</div>` : ""}</div>`,
       ...c.gifts.map((g) => `<div class="it gi2"><div class="t"><span class="chipg">${ICON_GIFT(11)}증정</span>${esc(giftName(g))} ${nw(E.periodLabel(g.per.n, g.per.unit))}</div>
         <div class="r"><span>${g.start} ~ ${g.end}</span><b>0원</b></div><div class="u">이용횟수 ${nw(esc(g.choice.label))} · 결제하면 자동으로 들어가요</div>
-        ${g.chained ? `<div class="u ch">보유 중인 ${esc(g.target.category)}(~${g.after})이 끝난 다음 날부터</div>` : ""}</div>`),
+        ${g.chained ? `<div class="u ch">보유 중인 ${esc(g.target.category)}(~${g.after})${iga(g.target.category)} 끝난 다음 날부터</div>` : ""}</div>`),
       ...c.xgifts.map((g) => `<div class="it gi2"><div class="t"><span class="chipg">${ICON_GIFT(11)}증정</span>${esc(xName(g))} ${nw(E.periodLabel(g.per.n, g.per.unit))}</div>
         <div class="r"><span>${g.start} ~ ${g.end}</span><b>0원</b></div><div class="u">${E.NO_LIMIT} · 결제하면 자동으로 들어가요</div>
-        ${g.chained ? `<div class="u ch">보유 중인 ${esc(g.target.kind)}(~${g.after})이 끝난 다음 날부터</div>` : ""}</div>`),
+        ${g.chained ? `<div class="u ch">보유 중인 ${esc(g.target.kind)}(~${g.after})${iga(g.target.kind)} 끝난 다음 날부터</div>` : ""}</div>`),
       ...c.extras.filter((x) => x.on).map((x) => `<div class="it"><div class="t">${x.name} ${o.period}${o.unit}</div><div class="r"><span>${c.start} ~ ${c.end}</span><b>${won(x.price)}원</b></div></div>`),
     ].join("");
     const benefitNames = c.gifts.map(giftShort).concat(c.xgifts.map((g) => `${xName(g)} ${E.periodLabel(g.per.n, g.per.unit)}`));
@@ -387,7 +389,7 @@
   function giftLines(list) {
     return list.map((g) => `<div class="gl">🎁 <b>${esc(g.name)} ${esc(g.perLabel)}</b> · ${esc(E.usageLabel(g))} <span class="z">0원</span><br>
       <span class="d">${g.start} ~ ${g.end}</span>
-      ${g.gift.chainedAfter ? `<br><span class="chain">보유 중인 ${esc(g.category)}(~${g.gift.chainedAfter})이 끝난 다음 날부터 시작해요</span>` : ""}</div>`).join("");
+      ${g.gift.chainedAfter ? `<br><span class="chain">보유 중인 ${esc(g.category)}(~${g.gift.chainedAfter})${iga(g.category)} 끝난 다음 날부터 시작해요</span>` : ""}</div>`).join("");
   }
   function doneView() {
     const { r, p, o } = done;
@@ -397,7 +399,7 @@
     const xg = (r.extraGifts || []).map((g) => { const x = xres.find((y) => y.target.id === g.extraId); return { ...g, perLabel: x ? E.periodLabel(x.per.n, x.per.unit) : "" }; });
     const xLines = xg.map((g) => `<div class="gl">🎁 <b>${esc(g.name)} ${esc(g.perLabel)}</b> · ${E.NO_LIMIT} <span class="z">0원</span><br>
       <span class="d">${g.start} ~ ${g.end}</span>
-      ${g.gift.chainedAfter ? `<br><span class="chain">보유 중인 ${esc(g.kind)}(~${g.gift.chainedAfter})이 끝난 다음 날부터 시작해요</span>` : ""}</div>`).join("");
+      ${g.gift.chainedAfter ? `<br><span class="chain">보유 중인 ${esc(g.kind)}(~${g.gift.chainedAfter})${iga(g.kind)} 끝난 다음 날부터 시작해요</span>` : ""}</div>`).join("");
     const gTitle = gifts.length && xg.length ? "증정 멤버십·기타서비스가 함께 발급됐어요" : xg.length ? "증정 기타서비스가 함께 발급됐어요" : "증정 멤버십이 함께 발급됐어요";
     return `<div class="phone"><div class="ph-top">결제 완료</div><div class="done">
       <div class="ok">✓</div><h5>결제가 완료됐어요</h5><p class="sub">${esc(r.payment.title)} · ${won(r.payment.amount)}원</p>
@@ -439,7 +441,7 @@
       </tbody></table></div>
       <h3>기타서비스</h3>
       <div class="tw"><table><thead><tr><th>기타서비스</th><th>구분</th><th>기간</th><th>이용횟수</th><th>금액</th><th>상태</th><th>출처</th></tr></thead><tbody>
-      ${xis.map((m) => `<tr class="${dead(m.status) ? "dead" : ""}" data-xi="${m.id}"><td><b>${esc(m.name)}</b>${m.kind === "개인락카" ? `<br><span class="src">락카 번호 ${m.lockerNo ? esc(m.lockerNo) + "번" : "— 구매분과 같은 방식으로 배정"}</span>` : ""}</td><td>${sourceChip(m)}</td><td>${m.start} ~ ${m.end}</td><td>${E.NO_LIMIT}</td>
+      ${xis.map((m) => `<tr class="${dead(m.status) ? "dead" : ""}" data-xi="${m.id}"><td><b>${esc(m.name)}</b>${m.kind === "개인락카" ? `<br><span class="src">락카 번호 ${m.lockerNo ? esc(m.lockerNo) + "번" : "— 락카 관리 기능에서 배정(수동·자동)"}</span>` : ""}</td><td>${sourceChip(m)}</td><td>${m.start} ~ ${m.end}</td><td>${E.NO_LIMIT}</td>
         <td>${m.price ? won(m.price) + "원" : "0원"}</td><td>${stChip(m.status)}</td>
         <td>${m.source === "gift_auto" ? `<span class="src">결제 ${esc(m.gift.paymentId)}<br>${esc(m.gift.sourceTitle)}${m.gift.chainedAfter ? `<br>기존 ${esc(m.kind)} 종료(${m.gift.chainedAfter}) 다음 날 시작` : ""}${m.status === "revoked" ? `<br>${m.revokedAt} 회수 · ${esc(m.revokeReason)}${m.revokeAssign ? ` · ${esc(m.revokeAssign)}번 비움` : ""}` : ""}</span>` : `<span class="src">결제 ${esc(m.paymentId)}</span>`}</td></tr>`).join("") || `<tr><td colspan="7" class="empty">기타서비스 없음</td></tr>`}
       </tbody></table></div>

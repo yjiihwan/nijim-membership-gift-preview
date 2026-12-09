@@ -265,7 +265,7 @@
       state.logs.push({ at: today, type: "gift_revoke", paymentId, memberId: m.memberId, membershipId: m.id,
         text: `자동 증정 회수 — ${m.name} (${m.start}~${m.end}, 회수 전 상태 ${STATUS_KO[was]}, 이용횟수 ${usageLabel(m)} 중 ${u.used}회 사용) · 사유 원 결제 ${reason} · 처리 ${by}` });
     }
-    // 기타서비스 증정 회수 — 이용횟수가 없어 사용 횟수 대신 회수 전 상태·배정 번호(개인락카)를 남긴다. 번호는 구매분 환불과 같은 방식으로 비운다.
+    // 기타서비스 증정 회수 — 이용횟수가 없어 사용 횟수 대신 회수 전 상태·배정 번호(개인락카)를 남긴다. 번호 배정·해지는 기존 락카 관리 기능 몫(형 확정 12-09) — 시안은 해지 흐름을 번호 비움으로 흉내.
     const revokedExtras = [];
     for (const m of state.extraItems || []) {
       if (m.source !== "gift_auto" || !m.gift || m.gift.paymentId !== paymentId || m.status === "revoked") continue;

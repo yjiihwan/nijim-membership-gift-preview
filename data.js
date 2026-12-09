@@ -72,7 +72,7 @@
       { id: "x_locker", kind: "개인락카", name: "", visible: true, sameOnly: true, deleted: false, rows: rows(11).concat({ period: 1, unit: "년", price: 60000 }) },
       { id: "x_towel", kind: "수건", name: "수건 무제한(샤워실)", visible: false, sameOnly: false, deleted: false, rows: [{ period: 1, unit: "개월", price: 10000 }] },
     ];
-    // 회원 기타서비스(발급) — 구매분·증정분 모두. 개인락카 번호(lockerNo)는 실서비스 배정 방식을 따름(시안은 비워 둠)
+    // 회원 기타서비스(발급) — 구매분·증정분 모두. 개인락카 번호(lockerNo)는 기존 락카 관리 기능이 배정(수동·자동, 형 확정 12-09) — 시안은 비워 둠
     const extraItems = [];
     return { products, extras, extraItems, members, memberships, payments, logs };
   }

@@ -269,7 +269,7 @@ ok("T58 돈 내고 고른 기타옵션은 결제 금액에 들어가고(옵션�
   assert.equal(paid.status, "refunded");
   assert.equal(s.extraItems.find((x) => x.source === "gift_auto").status, "revoked");
 });
-ok("T59 개인락카 증정에 번호가 배정돼 있었으면 회수 때 번호를 기록하고 비움", () => {
+ok("T59 개인락카 증정에 번호가 배정돼 있었으면 회수 때 번호를 기록하고 기존 락카 해지 흐름(번호 비움)으로 넘김", () => {
   const s = seed({ withExistingHealth: false });
   const r = E.completePayment(s, { memberId: "u1", productId: "p_max", optionId: "M24", start: "2026-11-27", today: TODAY });
   const lk = r.extraGifts.find((x) => x.kind === "개인락카");
