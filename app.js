@@ -400,10 +400,9 @@
     const xLines = xg.map((g) => `<div class="gl">🎁 <b>${esc(g.name)} ${esc(g.perLabel)}</b> · ${E.NO_LIMIT} <span class="z">0원</span><br>
       <span class="d">${g.start} ~ ${g.end}</span>
       ${g.gift.chainedAfter ? `<br><span class="chain">보유 중인 ${esc(g.kind)}(~${g.gift.chainedAfter})${iga(g.kind)} 끝난 다음 날부터 시작해요</span>` : ""}</div>`).join("");
-    // 이 결제로 받은 부가서비스: 돈 내고 산 것(금액) + 증정(«증정» 표시·0원). 하나도 없으면 줄 자체를 안 그림
+    // 이 결제로 돈 내고 산 부가서비스만. 증정은 아래 증정 상자에만 보여 같은 것이 두 번 나오지 않게 함. 산 게 없으면 줄 자체를 안 그림
     const paidX = (D().extraItems || []).filter((x) => x.paymentId === r.payment.id && x.source === "purchase");
-    const xRows = paidX.map((x) => `<span class="xl"><span class="xn">${esc(x.name)} · ${nw(`${o.period}${o.unit} · ${won(x.price)}원`)}</span></span>`)
-      .concat(xg.map((g) => `<span class="xl"><span class="chipg">증정</span><span class="xn">${esc(g.name)} · ${nw(`${esc(g.perLabel)} · 0원`)}</span></span>`)).join("");
+    const xRows = paidX.map((x) => `<span class="xl"><span class="xn">${esc(x.name)} · ${nw(`${o.period}${o.unit} · ${won(x.price)}원`)}</span></span>`).join("");
     const gTitle = gifts.length && xg.length ? "증정 멤버십·부가서비스가 함께 발급됐어요" : xg.length ? "증정 부가서비스가 함께 발급됐어요" : "증정 멤버십이 함께 발급됐어요";
     return `<div class="phone"><div class="ph-top">결제 완료</div><div class="done">
       <div class="ok">✓</div><h5>결제가 완료됐어요</h5><p class="sub">${esc(r.payment.title)} · ${won(r.payment.amount)}원</p>
