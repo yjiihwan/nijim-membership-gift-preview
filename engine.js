@@ -1,5 +1,5 @@
 /* 멤버십 자동 증정 — 발급·회수 로직 (화면과 분리된 순수 함수, node 시험 가능)
-   v2.0: 기타서비스(운동복·개인락카 등) 증정 추가 — 발급·회수·멱등·매출 제외 규칙은 멤버십 증정과 같다. 이용횟수는 없음(횟수 제한 없음). */
+   v2.0: 부가서비스(운동복·개인락카 등) 증정 추가 — 발급·회수·멱등·매출 제외 규칙은 멤버십 증정과 같다. 이용횟수는 없음(횟수 제한 없음). */
 (function (root) {
   const pad = (n) => String(n).padStart(2, "0");
   const fmt = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
@@ -13,7 +13,7 @@
     return fmt(t);
   }
   // 종료일 = 시작일 + 기간 - 1일 (1개월: 11-17 → 12-16)
-  // v2.0: 기타서비스 판매설정에 «년» 단위가 있어 1년 = 12개월로 같은 함수에 더함
+  // v2.0: 부가서비스 판매설정에 «년» 단위가 있어 1년 = 12개월로 같은 함수에 더함
   const endOf = (start, n, unit) => addDays(unit === "개월" ? addMonthsClamp(start, n) : unit === "년" ? addMonthsClamp(start, n * 12) : addDays(start, n), -1);
 
   const LIVE = ["active", "scheduled"];
@@ -116,7 +116,7 @@
   let seq = 0;
   const nid = (p) => `${p}${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-  // ── 기타서비스 증정 ──
+  // ── 부가서비스 증정 ──
   const extraLabel = (x) => (x.name && x.name.trim()) || x.kind;
   const NO_LIMIT = "횟수 제한 없음";
   // 증정 중복 방지 키 = (원 결제 ID, 증정 규칙 ID). 실서버 유니크 제약 (gift_source_payment_id, gift_rule_id)와 같은 뜻
@@ -127,8 +127,8 @@
     const seen = new Set();
     return (option.extraGifts || []).map((g) => {
       const target = (extras || []).find((x) => x.id === g.targetExtraId);
-      if (!target || target.deleted) return { gift: g, error: "증정 대상 기타서비스가 삭제됐습니다" };
-      if (seen.has(target.id)) return { gift: g, error: "같은 기타서비스를 두 번 골랐습니다" };
+      if (!target || target.deleted) return { gift: g, error: "증정 대상 부가서비스가 삭제됐습니다" };
+      if (seen.has(target.id)) return { gift: g, error: "같은 부가서비스를 두 번 골랐습니다" };
       seen.add(target.id);
       const per = giftPeriod(g, option);
       if (!(per.n > 0)) return { gift: g, error: "증정 기간이 비어 있습니다" };
@@ -136,7 +136,7 @@
     });
   }
 
-  // 같은 종류(운동복·개인락카…)의 살아 있는 기타서비스가 시작일 이후까지 남아 있으면 그 다음 날부터 (멤버십 «같은 종목» 규칙과 같음)
+  // 같은 종류(운동복·개인락카…)의 살아 있는 부가서비스가 시작일 이후까지 남아 있으면 그 다음 날부터 (멤버십 «같은 종목» 규칙과 같음)
   function extraStart(items, memberId, kind, purchaseStart) {
     let last = null;
     for (const m of items || []) {
@@ -159,7 +159,7 @@
     return out;
   }
 
-  // 결제 완료 → 구매 멤버십 발급 + 증정 멤버십·기타서비스 0원 자동 발급. 같은 결제로 두 번 부르면 아무것도 안 한다(멱등).
+  // 결제 완료 → 구매 멤버십 발급 + 증정 멤버십·부가서비스 0원 자동 발급. 같은 결제로 두 번 부르면 아무것도 안 한다(멱등).
   function completePayment(state, { memberId, productId, optionId, start, today, paymentId, extras }) {
     const product = state.products.find((p) => p.id === productId);
     const option = product && product.options.find((o) => o.id === optionId);
@@ -167,12 +167,12 @@
     const pid = paymentId || nid("pay_");
     if (state.payments.some((p) => p.id === pid)) return { payment: state.payments.find((p) => p.id === pid), gifts: [], extraGifts: [], duplicate: true };
 
-    // 옵션선택에서 돈 내고 고른 기타서비스(있으면) — 금액 계산은 옵션선택 화면과 같은 값을 그대로 받는다
+    // 옵션선택에서 돈 내고 고른 부가서비스(있으면) — 금액 계산은 옵션선택 화면과 같은 값을 그대로 받는다
     const paidExtras = (extras || []).filter((x) => x && x.price >= 0);
-    // 증정으로 들어가는 기타서비스를 같은 결제에서 또 사게 하지 않는다(서버 검증 — 화면은 체크 칸을 막음)
+    // 증정으로 들어가는 부가서비스를 같은 결제에서 또 사게 하지 않는다(서버 검증 — 화면은 체크 칸을 막음)
     const giftedIds = resolveExtraGifts(state.extras, product, option).filter((r) => !r.error).map((r) => r.target.id);
     const dup = paidExtras.find((x) => giftedIds.includes(x.id));
-    if (dup) throw new Error(`증정으로 들어가는 기타서비스는 따로 결제할 수 없음: ${dup.name || dup.id}`);
+    if (dup) throw new Error(`증정으로 들어가는 부가서비스는 따로 결제할 수 없음: ${dup.name || dup.id}`);
     const payment = {
       id: pid, memberId, productId, optionId, amount: Number(option.price) + paidExtras.reduce((a, x) => a + Number(x.price), 0), status: "paid", paidAt: today,
       title: `${productLabel(product)} ${optionTitle(option)}`,
@@ -227,7 +227,7 @@
       const key = giftKey(pid, "x", r.gift, i);
       if (has(key)) return;
       if (r.error) {
-        if (!state.logs.some((l) => l.key === key)) state.logs.push({ at: today, type: "gift_skip", key, paymentId: pid, memberId, text: `기타서비스 증정 건너뜀 — ${r.error} (${payment.title})` });
+        if (!state.logs.some((l) => l.key === key)) state.logs.push({ at: today, type: "gift_skip", key, paymentId: pid, memberId, text: `부가서비스 증정 건너뜀 — ${r.error} (${payment.title})` });
         return;
       }
       const s = extraStart(state.extraItems, memberId, r.target.kind, start);
@@ -240,7 +240,7 @@
       state.extraItems.push(it);
       extraGifts.push(it);
       state.logs.push({ at: today, type: "gift_grant", paymentId: pid, memberId, extraItemId: it.id,
-        text: `자동 증정 발급(기타서비스) — ${it.name} ${periodLabel(r.per.n, r.per.unit)} · ${NO_LIMIT} (${it.start}~${it.end})${s.chained ? ` · 기존 ${it.kind} 종료(${s.after}) 다음 날부터` : ""} · 출처 ${payment.title}` });
+        text: `자동 증정 발급(부가서비스) — ${it.name} ${periodLabel(r.per.n, r.per.unit)} · ${NO_LIMIT} (${it.start}~${it.end})${s.chained ? ` · 기존 ${it.kind} 종료(${s.after}) 다음 날부터` : ""} · 출처 ${payment.title}` });
     });
     return { gifts, extraGifts };
   }
@@ -265,7 +265,7 @@
       state.logs.push({ at: today, type: "gift_revoke", paymentId, memberId: m.memberId, membershipId: m.id,
         text: `자동 증정 회수 — ${m.name} (${m.start}~${m.end}, 회수 전 상태 ${STATUS_KO[was]}, 이용횟수 ${usageLabel(m)} 중 ${u.used}회 사용) · 사유 원 결제 ${reason} · 처리 ${by}` });
     }
-    // 기타서비스 증정 회수 — 이용횟수가 없어 사용 횟수 대신 회수 전 상태·배정 번호(개인락카)를 남긴다. 번호 배정·해지는 기존 락카 관리 기능 몫(형 확정 12-09) — 시안은 해지 흐름을 번호 비움으로 흉내.
+    // 부가서비스 증정 회수 — 이용횟수가 없어 사용 횟수 대신 회수 전 상태·배정 번호(개인락카)를 남긴다. 번호 배정·해지는 기존 락카 관리 기능 몫(형 확정 12-09) — 시안은 해지 흐름을 번호 비움으로 흉내.
     const revokedExtras = [];
     for (const m of state.extraItems || []) {
       if (m.source !== "gift_auto" || !m.gift || m.gift.paymentId !== paymentId || m.status === "revoked") continue;
@@ -275,12 +275,12 @@
       m.status = "revoked"; m.revokedAt = today; m.revokeReason = `원 결제 ${reason}`; m.revokedFrom = was;
       revokedExtras.push(m);
       state.logs.push({ at: today, type: "gift_revoke", paymentId, memberId: m.memberId, extraItemId: m.id,
-        text: `자동 증정 회수(기타서비스) — ${m.name} (${m.start}~${m.end}, 회수 전 상태 ${STATUS_KO[was]}, ${NO_LIMIT}${m.revokeAssign ? `, 배정 번호 ${m.revokeAssign}번 비움` : ""}) · 사유 원 결제 ${reason} · 처리 ${by}` });
+        text: `자동 증정 회수(부가서비스) — ${m.name} (${m.start}~${m.end}, 회수 전 상태 ${STATUS_KO[was]}, ${NO_LIMIT}${m.revokeAssign ? `, 배정 번호 ${m.revokeAssign}번 비움` : ""}) · 사유 원 결제 ${reason} · 처리 ${by}` });
     }
     return { payment: pay, revoked, revokedExtras };
   }
 
-  // 환불 창 미리보기: 이 결제로 나간 증정 중 아직 회수 안 된 것 (멤버십 + 기타서비스)
+  // 환불 창 미리보기: 이 결제로 나간 증정 중 아직 회수 안 된 것 (멤버십 + 부가서비스)
   function refundPreview(state, paymentId) {
     const live = (m) => m.source === "gift_auto" && m.gift && m.gift.paymentId === paymentId && m.status !== "revoked";
     return { memberships: state.memberships.filter(live), extras: (state.extraItems || []).filter(live) };

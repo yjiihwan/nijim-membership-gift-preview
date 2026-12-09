@@ -320,7 +320,7 @@ html.clean .demo{display:none}
 .btn.sm{height:24px;font-size:11.5px;margin-top:4px;padding:0 7px}
 .demo input[type=date]{color:#1F2430;border-radius:4px;border:0;padding:1px 4px;height:22px}
 
-/* ══ v2.0: 증정 칸을 실서버 모양에 맞춤(형 캡처 12-09) + 기타서비스 증정 + 브라우저 기본 입력칸 없앰 ══ */
+/* ══ v2.0: 증정 칸을 실서버 모양에 맞춤(형 캡처 12-09) + 부가서비스 증정 + 브라우저 기본 입력칸 없앰 ══ */
 .chev{display:inline-block;width:7px;height:7px;border-right:1.6px solid #333;border-bottom:1.6px solid #333;transform:rotate(45deg) translateY(-2px);flex:none}
 .chev.w{border-color:#fff}
 .gf{border:0;background:none;max-width:740px}
@@ -373,7 +373,7 @@ input.num.full{width:100%;text-align:left;margin-top:6px;height:34px}
 .gadd:disabled{opacity:.4;cursor:not-allowed}
 .note.nox{margin-top:8px;font-size:12px;color:#9AA0AC}
 
-/* 기타 서비스 판매 설정 (형 캡처 12-09 재현) */
+/* 부가 서비스 판매 설정 (형 캡처 12-09 재현) */
 .xs{margin-top:44px;border-top:1px solid #1F2430;padding-top:26px}
 .xs h2{color:#E8336D;font-size:22px;font-weight:600}
 .xb{border:1px solid #E3E5EA;border-radius:4px;margin-top:20px;padding:20px 16px 18px}

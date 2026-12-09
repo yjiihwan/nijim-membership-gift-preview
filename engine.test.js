@@ -150,7 +150,7 @@ ok("환불 회수 때 사용 횟수·제한을 기록에 남김", () => {
   assert.equal(E.recordUse(r.gifts[0], "2026-11-18").ok, false);
 });
 
-// ───────── v2.0 기타서비스 증정 (T46~) ─────────
+// ───────── v2.0 부가서비스 증정 (T46~) ─────────
 const buyE12 = (s, extra = {}) => E.completePayment(s, { memberId: "u1", productId: "p_pt_event", optionId: "e12", start: "2026-11-27", today: TODAY, ...extra });
 ok("T46 PT 이벤트 2개월 결제 → 헬스 + 운동복 2개월 0원 증정, 결제 금액 그대로", () => {
   const s = seed({ withExistingHealth: false });
@@ -161,7 +161,7 @@ ok("T46 PT 이벤트 2개월 결제 → 헬스 + 운동복 2개월 0원 증정, 
   const x = r.extraGifts[0];
   assert.deepEqual([x.kind, x.name, x.price, x.start, x.end, x.source, x.status], ["운동복", "운동복", 0, "2026-11-27", "2027-01-26", "gift_auto", "scheduled"]);
   assert.equal(x.gift.paymentId, r.payment.id);
-  assert.equal(x.usage, undefined); // 기타서비스는 이용횟수 없음
+  assert.equal(x.usage, undefined); // 부가서비스는 이용횟수 없음
   assert.ok(s.logs.some((l) => l.type === "gift_grant" && /운동복 2개월 · 횟수 제한 없음/.test(l.text)));
 });
 ok("T47 운동복 보유 중(~12-20)이면 운동복 증정은 끝난 다음 날부터", () => {
@@ -183,7 +183,7 @@ ok("T48 결제 승인 콜백이 두 번 와도(결제 중복·증정 단계 재�
   assert.equal(s.extraItems.filter((m) => m.source === "gift_auto").length, 1);
   assert.equal(r.extraGifts[0].gift.key, "PX2|x|xr_wear");
 });
-ok("T49 전액 환불 → 멤버십 증정·기타서비스 증정 둘 다 회수 + 기록, 다시 환불해도 0건", () => {
+ok("T49 전액 환불 → 멤버십 증정·부가서비스 증정 둘 다 회수 + 기록, 다시 환불해도 0건", () => {
   const s = seed({ withExistingHealth: false });
   const r = buyE12(s);
   const pv = E.refundPreview(s, r.payment.id);
@@ -194,7 +194,7 @@ ok("T49 전액 환불 → 멤버십 증정·기타서비스 증정 둘 다 회�
   const x = s.extraItems.find((m) => m.id === r.extraGifts[0].id);
   assert.deepEqual([x.status, x.revokedFrom, x.revokeReason], ["revoked", "scheduled", "원 결제 환불"]);
   assert.equal(s.logs.filter((l) => l.type === "gift_revoke").length, 2);
-  assert.ok(s.logs.some((l) => l.type === "gift_revoke" && /기타서비스\) — 운동복/.test(l.text)));
+  assert.ok(s.logs.some((l) => l.type === "gift_revoke" && /부가서비스\) — 운동복/.test(l.text)));
   const f2 = E.refundPayment(s, r.payment.id, { today: TODAY });
   assert.deepEqual([f2.revoked.length, (f2.revokedExtras || []).length], [0, 0]);
 });
@@ -205,13 +205,13 @@ ok("T50 결제취소도 같은 회수(사유 «원 결제 결제취소»)", () =
   assert.equal(f.revokedExtras[0].revokeReason, "원 결제 결제취소");
   assert.equal(f.payment.status, "cancelled");
 });
-ok("T51 다른 결제 환불은 기타서비스 증정을 건드리지 않음", () => {
+ok("T51 다른 결제 환불은 부가서비스 증정을 건드리지 않음", () => {
   const s = seed();
   const r = buyE12(s);
   E.refundPayment(s, "pay_seed1", { today: TODAY });
   assert.equal(s.extraItems.find((m) => m.id === r.extraGifts[0].id).status, "scheduled");
 });
-ok("T52 매출: 기타서비스 증정 0원·미포함, 건수만 따로", () => {
+ok("T52 매출: 부가서비스 증정 0원·미포함, 건수만 따로", () => {
   const s = seed({ withExistingHealth: false });
   buyE12(s);
   const v = E.sales(s);
@@ -220,7 +220,7 @@ ok("T52 매출: 기타서비스 증정 0원·미포함, 건수만 따로", () =>
   E.refundPayment(s, s.payments[0].id, { today: TODAY });
   assert.deepEqual([E.sales(s).net, E.sales(s).extraGiftCount], [0, 0]);
 });
-ok("T53 멤버십 3개 + 기타서비스 3개(최대) 모두 발급, «감추기» 기타서비스(수건)도 증정됨", () => {
+ok("T53 멤버십 3개 + 부가서비스 3개(최대) 모두 발급, «감추기» 부가서비스(수건)도 증정됨", () => {
   const s = seed({ withExistingHealth: false });
   const r = E.completePayment(s, { memberId: "u1", productId: "p_max", optionId: "M24", start: "2026-11-27", today: TODAY });
   assert.deepEqual([r.gifts.length, r.extraGifts.length], [3, 3]);
@@ -230,15 +230,15 @@ ok("T53 멤버십 3개 + 기타서비스 3개(최대) 모두 발급, «감추기
   const f = E.refundPayment(s, r.payment.id, { today: TODAY });
   assert.deepEqual([f.revoked.length, f.revokedExtras.length], [3, 3]);
 });
-ok("T54 증정 대상 기타서비스가 삭제됨 → 그 증정만 건너뛰고 기록, 결제·나머지 증정은 성공", () => {
+ok("T54 증정 대상 부가서비스가 삭제됨 → 그 증정만 건너뛰고 기록, 결제·나머지 증정은 성공", () => {
   const s = seed({ withExistingHealth: false });
   s.extras.find((x) => x.id === "x_locker").deleted = true;
   const r = E.completePayment(s, { memberId: "u1", productId: "p_max", optionId: "M24", start: "2026-11-27", today: TODAY });
   assert.equal(r.payment.status, "paid");
   assert.deepEqual([r.gifts.length, r.extraGifts.length], [3, 2]);
-  assert.ok(s.logs.some((l) => l.type === "gift_skip" && /기타서비스 증정 건너뜀 — 증정 대상 기타서비스가 삭제됐습니다/.test(l.text)));
+  assert.ok(s.logs.some((l) => l.type === "gift_skip" && /부가서비스 증정 건너뜀 — 증정 대상 부가서비스가 삭제됐습니다/.test(l.text)));
 });
-ok("T55 같은 기타서비스를 두 번 골라 저장된 경우(서버 검증 우회) 두 번째는 건너뜀", () => {
+ok("T55 같은 부가서비스를 두 번 골라 저장된 경우(서버 검증 우회) 두 번째는 건너뜀", () => {
   const s = seed({ withExistingHealth: false });
   const o = s.products.find((p) => p.id === "p_pt_event").options[1];
   o.extraGifts.push({ id: "xr_dup", targetExtraId: "x_wear", periodMode: "same", periodValue: 1, periodUnit: "개월" });
@@ -246,13 +246,13 @@ ok("T55 같은 기타서비스를 두 번 골라 저장된 경우(서버 검증 
   assert.equal(r.extraGifts.length, 1);
   assert.ok(s.logs.some((l) => l.type === "gift_skip" && /두 번/.test(l.text)));
 });
-ok("T56 구독결제 상품은 기타서비스 증정 설정이 있어도 발급 0", () => {
+ok("T56 구독결제 상품은 부가서비스 증정 설정이 있어도 발급 0", () => {
   const s = seed({ withExistingHealth: false });
   s.products.find((p) => p.id === "p_pila").options[0].extraGifts = [{ id: "xr_s", targetExtraId: "x_wear", periodMode: "same" }];
   const r = E.completePayment(s, { memberId: "u1", productId: "p_pila", optionId: "s1", start: TODAY, today: TODAY });
   assert.equal(r.extraGifts.length, 0);
 });
-ok("T57 1월 31일 시작 1개월: 기타서비스 증정 종료일 = 구매 멤버십 종료일(같은 날짜 함수)", () => {
+ok("T57 1월 31일 시작 1개월: 부가서비스 증정 종료일 = 구매 멤버십 종료일(같은 날짜 함수)", () => {
   const s = seed({ withExistingHealth: false });
   const r = E.completePayment(s, { memberId: "u1", productId: "p_pt_event", optionId: "e6", start: "2027-01-31", today: TODAY });
   assert.equal(r.extraGifts[0].end, r.purchase.end);
@@ -279,7 +279,7 @@ ok("T59 개인락카 증정에 번호가 배정돼 있었으면 회수 때 번�
   assert.deepEqual([got.revokeAssign, got.lockerNo], ["17", null]);
   assert.ok(s.logs.some((l) => /배정 번호 17번 비움/.test(l.text)));
 });
-ok("T60 증정으로 들어가는 기타서비스(운동복)를 같은 결제에서 또 사려 하면 결제 거절, 기록 0", () => {
+ok("T60 증정으로 들어가는 부가서비스(운동복)를 같은 결제에서 또 사려 하면 결제 거절, 기록 0", () => {
   const s = seed({ withExistingHealth: false });
   assert.throws(() => buyE12(s, { extras: [{ id: "x_wear", name: "운동복", price: 10000 }] }), /따로 결제할 수 없음/);
   assert.deepEqual([s.payments.length, s.memberships.length, s.extraItems.length], [0, 0, 0]);

@@ -50,11 +50,11 @@
   const extraName = (x) => `${E.extraLabel(x)}${x.name && x.name.trim() ? ` (${x.kind})` : ""}`;
   const ext = (id) => (D().extras || []).find((x) => x.id === id);
 
-  // 접힌 요약: 멤버십 « / »로, 기타서비스는 « + » 뒤에. 3개 이상이면 멤버십 첫 개 + 기타서비스 첫 개 + «외 n개»
+  // 접힌 요약: 멤버십 « / »로, 부가서비스는 « + » 뒤에. 3개 이상이면 멤버십 첫 개 + 부가서비스 첫 개 + «외 n개»
   function giftSummary(p, o) {
     if (!GIFT_ON) return "";
     const ms = E.resolveGifts(D().products, p, o).map((r) => (r.error ? "⚠️ 설정 확인 필요" : `${r.label}${r.gift.periodMode === "same" ? "(구매 기간과 동일)" : ""} · ${r.choice.label}`));
-    const xs = E.resolveExtraGifts(D().extras, p, o).map((r) => (r.error ? `⚠️ ${r.error === "증정 대상 기타서비스가 삭제됐습니다" ? "삭제된 기타서비스" : "설정 확인 필요"}` : `${r.label}${r.gift.periodMode === "same" ? "(구매 기간과 동일)" : ""}`));
+    const xs = E.resolveExtraGifts(D().extras, p, o).map((r) => (r.error ? `⚠️ ${r.error === "증정 대상 부가서비스가 삭제됐습니다" ? "삭제된 부가서비스" : "설정 확인 필요"}` : `${r.label}${r.gift.periodMode === "same" ? "(구매 기간과 동일)" : ""}`));
     const total = ms.length + xs.length;
     if (total <= 2) return [ms.join(" / "), xs.join(" / ")].filter(Boolean).join(" + ");
     const shown = [ms[0], xs[0]].filter(Boolean);
@@ -109,12 +109,12 @@
       const gone = g.targetExtraId && (!t || t.deleted);
       const taken = o.extraGifts.filter((y, j) => j !== i).map((y) => y.targetExtraId);
       const items = allX.filter((x) => !x.deleted).map((x) => ({ v: x.id, label: `${extraName(x)}${x.visible ? "" : " · 감춤"}`, disabled: taken.includes(x.id), note: taken.includes(x.id) ? "이미 골랐어요" : "" }));
-      if (gone) items.unshift({ v: g.targetExtraId, label: `(삭제됨) ${t ? extraName(t) : "기타서비스"}`, disabled: true });
+      if (gone) items.unshift({ v: g.targetExtraId, label: `(삭제됨) ${t ? extraName(t) : "부가서비스"}`, disabled: true });
       return `<div class="gi xg ${gone ? "bad" : ""}" data-gi="x${i}">
         ${canDel ? `<button class="del" data-act="xdel" data-k="${key}" data-i="${i}">삭제 ✕</button>` : ""}
-        <div class="row"><span class="k">증정할 기타서비스</span><span class="v">${cs(`xtgt:${key}:${i}`, items, g.targetExtraId || "", `data-act="xtgt" data-k="${key}" data-i="${i}"`, { cls: "tgt" })}
-          ${!g.targetExtraId ? `<span class="err">증정할 기타서비스를 고르세요</span>` : ""}${gone ? `<span class="err">증정 대상 기타서비스가 삭제됐어요 — 다른 걸 고르거나 이 줄을 지우세요</span>` : ""}${t && !t.deleted && !t.visible ? `<span class="note">온라인 판매는 감춤 상태지만 증정은 돼요</span>` : ""}</span></div>
-        <div class="row"><span class="k">이용횟수</span><span class="v"><span class="lim-ro">횟수 제한 없음</span><span class="note">기타서비스는 횟수 설정이 없어요</span></span></div>
+        <div class="row"><span class="k">증정할 부가서비스</span><span class="v">${cs(`xtgt:${key}:${i}`, items, g.targetExtraId || "", `data-act="xtgt" data-k="${key}" data-i="${i}"`, { cls: "tgt" })}
+          ${!g.targetExtraId ? `<span class="err">증정할 부가서비스를 고르세요</span>` : ""}${gone ? `<span class="err">증정 대상 부가서비스가 삭제됐어요 — 다른 걸 고르거나 이 줄을 지우세요</span>` : ""}${t && !t.deleted && !t.visible ? `<span class="note">온라인 판매는 감춤 상태지만 증정은 돼요</span>` : ""}</span></div>
+        <div class="row"><span class="k">이용횟수</span><span class="v"><span class="lim-ro">횟수 제한 없음</span><span class="note">부가서비스는 횟수 설정이 없어요</span></span></div>
         ${periodRow(key, i, g, o, "x")}
       </div>`;
     }).join("");
@@ -126,39 +126,39 @@
         ${on ? `<button class="tg" data-act="gtog" data-k="${key}">${isOpen ? "접기 ▲" : "설정 ▼"}</button>` : ""}</div>
       ${on && isOpen ? `<div class="gf-b">${mItems}${xItems}
         <div class="adds"><button class="gadd" data-act="gadd" data-k="${key}" ${o.gifts.length >= 3 ? "disabled" : ""}>+ 증정 멤버십 추가 (최대 3개)</button>
-        <button class="gadd" data-act="xadd" data-k="${key}" ${o.extraGifts.length >= 3 || noX || o.extraGifts.length >= allX.filter((x) => !x.deleted).length ? "disabled" : ""}>+ 증정 기타서비스 추가 (최대 3개)</button></div>
-        ${noX ? `<p class="note nox">이 시설에 기타서비스 판매설정이 없어요 — 아래 «기타 서비스 판매 설정»에서 먼저 만들어 주세요</p>` : ""}</div>` : ""}
+        <button class="gadd" data-act="xadd" data-k="${key}" ${o.extraGifts.length >= 3 || noX || o.extraGifts.length >= allX.filter((x) => !x.deleted).length ? "disabled" : ""}>+ 증정 부가서비스 추가 (최대 3개)</button></div>
+        ${noX ? `<p class="note nox">이 시설에 부가서비스 판매설정이 없어요 — 아래 «부가 서비스 판매 설정»에서 먼저 만들어 주세요</p>` : ""}</div>` : ""}
     </div>`;
   }
 
-  // 기타 서비스 판매 설정(선택) — 형 캡처 12-09 재현. 시안에서는 노출/감추기·삭제만 눌러 볼 수 있음
+  // 부가 서비스 판매 설정(선택) — 형 캡처 12-09 재현. 시안에서는 노출/감추기·삭제만 눌러 볼 수 있음
   let xOpen = {};
   function extrasView() {
     const xs = D().extras || [];
     let no = 0;
     const blocks = xs.map((x) => {
-      if (x.deleted) return GIFT_ON ? `<div class="xb gone"><span>(시안) 삭제된 기타서비스 · ${esc(extraName(x))} — 이걸 증정으로 고른 가격 줄에는 경고가 떠요</span><button class="btn sm" data-xrestore="${x.id}">되살리기(시안)</button></div>` : "";
+      if (x.deleted) return GIFT_ON ? `<div class="xb gone"><span>(시안) 삭제된 부가서비스 · ${esc(extraName(x))} — 이걸 증정으로 고른 가격 줄에는 경고가 떠요</span><button class="btn sm" data-xrestore="${x.id}">되살리기(시안)</button></div>` : "";
       no++;
       const isOpen = !!xOpen[x.id];
       const shown = x.rows.slice(0, 3);
       return `<section class="xb">
-        <div class="blk-h sm">☰ 기타 서비스 ${no} <button class="x" data-xdel="${x.id}" aria-label="기타 서비스 삭제">✕</button></div>
+        <div class="blk-h sm">☰ 부가 서비스 ${no} <button class="x" data-xdel="${x.id}" aria-label="부가 서비스 삭제">✕</button></div>
         <div class="grid2">
-          <div class="fld"><span class="lb">기타 서비스 선택</span><div class="box">${esc(x.kind)} ${CHEV}</div></div>
-          <div class="fld w"><span class="lb">기타 서비스 이름 개별 설정(선택)</span><div class="box">${esc(x.name)}</div></div>
+          <div class="fld"><span class="lb">부가 서비스 선택</span><div class="box">${esc(x.kind)} ${CHEV}</div></div>
+          <div class="fld w"><span class="lb">부가 서비스 이름 개별 설정(선택)</span><div class="box">${esc(x.name)}</div></div>
         </div>
         ${isOpen ? `<div class="sec"><span class="lb">온라인판매 노출 여부 선택</span><div class="radios">
             ${rdb(x.visible, "노출", `data-xvis="${x.id}" data-v="1"`)}${rdb(!x.visible, "감추기", `data-xvis="${x.id}" data-v="0"`)}</div></div>
           <div class="sec chk"><span class="lb b">온라인 결제시 멤버십 기간과 동일한 기간으로만 결제할 수 있게 제한하려면 체크</span><span class="cb ${x.sameOnly ? "on" : ""}" aria-hidden="true"></span></div>
-          <div class="sec"><span class="lb">기타 서비스 기간, 가격 설정</span>
+          <div class="sec"><span class="lb">부가 서비스 기간, 가격 설정</span>
           ${shown.map((r) => `<div class="pline xr"><span class="hd">☰</span><span class="inp w-per">${r.period}</span><span class="inp sel w-unit">${r.unit}</span><span class="inp w-pr">${won(r.price)}</span><span class="unit">원</span><span class="xx">✕</span></div>`).join("")}
           ${x.rows.length > shown.length ? `<p class="note more">(시안: 나머지 기간·가격 ${x.rows.length - shown.length}줄 생략)</p>` : ""}
           <button class="btn-o">+ 기간 추가하기</button></div>` : ""}
         <button class="more-b" data-xmore="${x.id}">${isOpen ? "접기" : "눌러서 더보기"} <i class="chev w"></i></button>
       </section>`;
     }).join("");
-    return `<div class="xs"><h2>기타 서비스 판매 설정(선택)</h2><p class="desc">운동복, 개인락카 등 판매할 기타 서비스 및 옵션을 설정합니다.</p>${blocks}
-      <button class="btn-p" data-xaddblk="1">+ 기타 서비스 추가하기</button></div>`;
+    return `<div class="xs"><h2>부가 서비스 판매 설정(선택)</h2><p class="desc">운동복, 개인락카 등 판매할 부가 서비스 및 옵션을 설정합니다.</p>${blocks}
+      <button class="btn-p" data-xaddblk="1">+ 부가 서비스 추가하기</button></div>`;
   }
 
   function adminView() {
@@ -222,7 +222,7 @@
   }
 
   // ───────── 고객 구매 ─────────
-  // 카드 띠: 멤버십은 종목명(D4), 기타서비스는 이름. 2개 이상이면 «첫 번째 외 n»
+  // 카드 띠: 멤버십은 종목명(D4), 부가서비스는 이름. 2개 이상이면 «첫 번째 외 n»
   function giftCardLabel(p, o) {
     const ms = E.resolveGifts(D().products, p, o).filter((r) => !r.error).map((r) => `${r.target.category} ${E.periodLabel(r.per.n, r.per.unit)}`);
     const xs = E.resolveExtraGifts(D().extras, p, o).filter((r) => !r.error).map((r) => r.label);
@@ -400,7 +400,7 @@
     const xLines = xg.map((g) => `<div class="gl">🎁 <b>${esc(g.name)} ${esc(g.perLabel)}</b> · ${E.NO_LIMIT} <span class="z">0원</span><br>
       <span class="d">${g.start} ~ ${g.end}</span>
       ${g.gift.chainedAfter ? `<br><span class="chain">보유 중인 ${esc(g.kind)}(~${g.gift.chainedAfter})${iga(g.kind)} 끝난 다음 날부터 시작해요</span>` : ""}</div>`).join("");
-    const gTitle = gifts.length && xg.length ? "증정 멤버십·기타서비스가 함께 발급됐어요" : xg.length ? "증정 기타서비스가 함께 발급됐어요" : "증정 멤버십이 함께 발급됐어요";
+    const gTitle = gifts.length && xg.length ? "증정 멤버십·부가서비스가 함께 발급됐어요" : xg.length ? "증정 부가서비스가 함께 발급됐어요" : "증정 멤버십이 함께 발급됐어요";
     return `<div class="phone"><div class="ph-top">결제 완료</div><div class="done">
       <div class="ok">✓</div><h5>결제가 완료됐어요</h5><p class="sub">${esc(r.payment.title)} · ${won(r.payment.amount)}원</p>
       <div class="kv" style="margin-top:22px"><span class="k">구매 멤버십</span><span class="v">${esc(E.productLabel(p))}<br><span style="font-weight:400;color:#6B7280;font-size:12.5px">${r.purchase.start} ~ ${r.purchase.end} · ${esc(E.usageLabel(r.purchase))}</span></span></div>
@@ -439,11 +439,11 @@
         <td>${m.price ? won(m.price) + "원" : "0원"}</td><td>${stChip(m.status)}</td>
         <td>${m.source === "gift_auto" ? `<span class="src">결제 ${esc(m.gift.paymentId)}<br>${esc(m.gift.sourceTitle)}${m.gift.chainedAfter ? `<br>기존 ${esc(m.category)} 종료(${m.gift.chainedAfter}) 다음 날 시작` : ""}${m.status === "revoked" ? `<br>${m.revokedAt} 회수 · ${esc(m.revokeReason)}${m.revokeUsage ? ` · 회수 전 ${m.revokeUsage.used}회 사용(${esc(E.usageLabel(m))})` : ""}` : ""}</span>` : m.paymentId ? `<span class="src">결제 ${esc(m.paymentId)}</span>` : `<span class="src">관리자 수동</span>`}</td></tr>`).join("")}
       </tbody></table></div>
-      <h3>기타서비스</h3>
-      <div class="tw"><table><thead><tr><th>기타서비스</th><th>구분</th><th>기간</th><th>이용횟수</th><th>금액</th><th>상태</th><th>출처</th></tr></thead><tbody>
+      <h3>부가서비스</h3>
+      <div class="tw"><table><thead><tr><th>부가서비스</th><th>구분</th><th>기간</th><th>이용횟수</th><th>금액</th><th>상태</th><th>출처</th></tr></thead><tbody>
       ${xis.map((m) => `<tr class="${dead(m.status) ? "dead" : ""}" data-xi="${m.id}"><td><b>${esc(m.name)}</b>${m.kind === "개인락카" ? `<br><span class="src">락카 번호 ${m.lockerNo ? esc(m.lockerNo) + "번" : "— 락카 관리 기능에서 배정(수동·자동)"}</span>` : ""}</td><td>${sourceChip(m)}</td><td>${m.start} ~ ${m.end}</td><td>${E.NO_LIMIT}</td>
         <td>${m.price ? won(m.price) + "원" : "0원"}</td><td>${stChip(m.status)}</td>
-        <td>${m.source === "gift_auto" ? `<span class="src">결제 ${esc(m.gift.paymentId)}<br>${esc(m.gift.sourceTitle)}${m.gift.chainedAfter ? `<br>기존 ${esc(m.kind)} 종료(${m.gift.chainedAfter}) 다음 날 시작` : ""}${m.status === "revoked" ? `<br>${m.revokedAt} 회수 · ${esc(m.revokeReason)}${m.revokeAssign ? ` · ${esc(m.revokeAssign)}번 비움` : ""}` : ""}</span>` : `<span class="src">결제 ${esc(m.paymentId)}</span>`}</td></tr>`).join("") || `<tr><td colspan="7" class="empty">기타서비스 없음</td></tr>`}
+        <td>${m.source === "gift_auto" ? `<span class="src">결제 ${esc(m.gift.paymentId)}<br>${esc(m.gift.sourceTitle)}${m.gift.chainedAfter ? `<br>기존 ${esc(m.kind)} 종료(${m.gift.chainedAfter}) 다음 날 시작` : ""}${m.status === "revoked" ? `<br>${m.revokedAt} 회수 · ${esc(m.revokeReason)}${m.revokeAssign ? ` · ${esc(m.revokeAssign)}번 비움` : ""}` : ""}</span>` : `<span class="src">결제 ${esc(m.paymentId)}</span>`}</td></tr>`).join("") || `<tr><td colspan="7" class="empty">부가서비스 없음</td></tr>`}
       </tbody></table></div>
       <h3>결제 내역</h3>
       <div class="tw"><table><thead><tr><th>결제번호</th><th>결제일</th><th>상품</th><th>금액</th><th>상태</th><th>증정</th><th></th></tr></thead><tbody>
@@ -462,7 +462,7 @@
     const p = D().payments.find((x) => x.id === pid);
     const pv = E.refundPreview(D(), pid);
     const gs = pv.memberships, xs = pv.extras;
-    const what = gs.length && xs.length ? "증정 멤버십·기타서비스" : xs.length ? "증정 기타서비스" : "증정 멤버십";
+    const what = gs.length && xs.length ? "증정 멤버십·부가서비스" : xs.length ? "증정 부가서비스" : "증정 멤버십";
     $("#modal").innerHTML = `<div class="dim c" data-close="1"><div class="mdl"><h5>환불·취소</h5>
       <p>${esc(p.title)} · ${won(p.amount)}원</p>
       <div class="mi">처리 구분<div class="seg" role="radiogroup">${["환불", "결제취소"].map((t) => `<button type="button" class="${rfReason === t ? "on" : ""}" data-rfr="${t}" role="radio" aria-checked="${rfReason === t}">${t}</button>`).join("")}</div></div>
@@ -492,9 +492,9 @@
         <div class="tile"><div class="k">결제 매출</div><div class="v">${won(v.gross)}원</div></div>
         <div class="tile"><div class="k">환불·취소</div><div class="v">-${won(v.refund)}원</div></div>
         <div class="tile"><div class="k">순매출</div><div class="v">${won(v.net)}원</div></div>
-        <div class="tile g"><div class="k">자동 증정 발급 (매출 제외)</div><div class="v">${v.giftCount + v.extraGiftCount}건 · 0원</div><div class="s">멤버십 ${v.giftCount}건 · 기타서비스 ${v.extraGiftCount}건</div></div>
+        <div class="tile g"><div class="k">자동 증정 발급 (매출 제외)</div><div class="v">${v.giftCount + v.extraGiftCount}건 · 0원</div><div class="s">멤버십 ${v.giftCount}건 · 부가서비스 ${v.extraGiftCount}건</div></div>
       </div>
-      <p class="hint">증정 멤버십·기타서비스는 결제가 없는 0원 발급이라 매출·정산·수수료 집계에 들어가지 않습니다. 건수만 따로 셉니다.</p>
+      <p class="hint">증정 멤버십·부가서비스는 결제가 없는 0원 발급이라 매출·정산·수수료 집계에 들어가지 않습니다. 건수만 따로 셉니다.</p>
       <h3>결제 목록</h3><div class="tw"><table><thead><tr><th>결제번호</th><th>결제일</th><th>상품</th><th>금액</th><th>상태</th></tr></thead><tbody>
       ${D().payments.map((p) => `<tr><td>${esc(p.id)}</td><td>${p.paidAt}</td><td>${esc(p.title)}</td><td>${won(p.amount)}원</td><td>${stChip(p.status)}</td></tr>`).join("")}
       </tbody></table></div></div>`;
@@ -541,12 +541,12 @@
       const r = E.refundPayment(D(), drf.dataset.dorefund, { today: TODAY, reason: rfReason });
       save(); $("#modal").innerHTML = ""; rfPid = null; render(); toast(`처리 완료 · 증정 ${r.revoked.length + (r.revokedExtras || []).length}건 회수`); return;
     }
-    // 기타 서비스 판매설정 (시안 조작: 더보기·노출/감추기·삭제·되살리기)
+    // 부가 서비스 판매설정 (시안 조작: 더보기·노출/감추기·삭제·되살리기)
     const xm = t.closest("[data-xmore]"); if (xm) { xOpen[xm.dataset.xmore] = !xOpen[xm.dataset.xmore]; render(); return; }
     const xv = t.closest("[data-xvis]"); if (xv) { ext(xv.dataset.xvis).visible = xv.dataset.v === "1"; save(); render(); toast(xv.dataset.v === "1" ? "노출로 바꿨어요" : "감추기로 바꿨어요 — 증정은 그대로 돼요"); return; }
-    const xd = t.closest("[data-xdel]"); if (xd) { ext(xd.dataset.xdel).deleted = true; save(); render(); toast("(시안) 기타서비스를 삭제했어요 — 증정 줄에 경고가 떠요"); return; }
+    const xd = t.closest("[data-xdel]"); if (xd) { ext(xd.dataset.xdel).deleted = true; save(); render(); toast("(시안) 부가서비스를 삭제했어요 — 증정 줄에 경고가 떠요"); return; }
     const xr = t.closest("[data-xrestore]"); if (xr) { ext(xr.dataset.xrestore).deleted = false; save(); render(); toast("되살렸어요"); return; }
-    if (t.closest("[data-xaddblk]")) { toast("시안에서는 기타 서비스를 새로 만들지 않아요"); return; }
+    if (t.closest("[data-xaddblk]")) { toast("시안에서는 부가 서비스를 새로 만들지 않아요"); return; }
     if (t.closest("[data-manual]")) { mn = { p: "p_health", s: TODAY, n: "1" }; return manualModal(); }
     if (t.closest("[data-domanual]")) {
       const p = prod(mn.p), s = mn.s || TODAY, n = Math.max(1, parseInt(($("#mn-n").value || "").replace(/\D/g, ""), 10) || 1), o = p.options[0];
